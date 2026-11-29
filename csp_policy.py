@@ -37,18 +37,10 @@ TICKET_ENDPOINT = "order_ticket"          # ticket imprimé dans un cadre (ticke
 # Versions EXACTES des bibliothèques chargées depuis le CDN (un autre paquet du
 # même CDN ne peut plus être chargé).
 CDN_SCRIPTS = (
-    "https://challenges.cloudflare.com",                 # audit MF-18 (Turnstile)
-    "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/",
-    "https://cdn.jsdelivr.net/npm/chart.js@4.4.4/",
-    "https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/",
+    "https://challenges.cloudflare.com",   # audit MF-18 (Turnstile)
 )
-CDN_STYLES = (
-    "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/",
-    "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/",
-    "https://fonts.googleapis.com",
-)
-CDN_FONTS = ("https://fonts.gstatic.com", "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/")
-
+CDN_STYLES = ()
+CDN_FONTS = ()
 
 def mode():
     return "stricte" if (os.environ.get("CSP_MODE") or "").strip().lower() in ("stricte", "strict") else "observation"
@@ -68,10 +60,10 @@ def _frame_ancestors():
 
 def current_policy():
     return ("default-src 'self'; "
-            "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://challenges.cloudflare.com; "
+            "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; "
             "frame-src 'self' https://challenges.cloudflare.com; "
-            "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
-            "font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net; "
+            "style-src 'self' 'unsafe-inline'; "
+            "font-src 'self'; "
             "img-src 'self' data: blob:; "
             "connect-src 'self'; "
             "object-src 'none'; base-uri 'self'; "
