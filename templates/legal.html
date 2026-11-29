@@ -18,7 +18,7 @@
       <img src="{{ url_for('static', filename='brand/menuflash-logo-sombre.svg') }}" alt="MenuFlash" class="mf-brand-logo mf-brand-logo-nav"></a>
   </div>
 </nav>
-<main class="container mf-legal py-4">
+<main id="contenu-principal" tabindex="-1" class="container mf-legal py-4">
   <div class="mf-legal-nav small d-flex flex-wrap gap-3 mb-3">
     <a class="{{ 'active' if page == 'terms' }}" href="{{ url_for('legal_terms') }}">Conditions d'utilisation</a>
     <a class="{{ 'active' if page == 'privacy' }}" href="{{ url_for('legal_privacy') }}">Confidentialité</a>

@@ -11,7 +11,7 @@
 
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fonts/google/fonts.css') }}">
   <link href="{{ url_for('static', filename='vendor/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css') }}" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='landing_mali.css') }}">
+  <link rel="stylesheet" href="{{ static_v('landing_mali.css') }}">
 </head>
 <body class="lp-body">
 
@@ -45,14 +45,14 @@
         </p>
         <div class="lp-hero-ctas">
           <a href="{{ url_for('signup') }}" class="lp-btn lp-btn-primary">
-            <i class="bi bi-rocket-takeoff"></i> Essayer 7 jours gratuitement
+            <i aria-hidden="true" class="bi bi-rocket-takeoff"></i> Essayer 7 jours gratuitement
           </a>
           <a href="#comment" class="lp-btn lp-btn-ghost">Voir comment ça marche</a>
         </div>
         <ul class="lp-hero-assure">
-          <li><i class="bi bi-check-circle-fill"></i>Sans carte bancaire</li>
-          <li><i class="bi bi-check-circle-fill"></i>Sans application à installer</li>
-          <li><i class="bi bi-check-circle-fill"></i>Menu en ligne en quelques minutes</li>
+          <li><i aria-hidden="true" class="bi bi-check-circle-fill"></i>Sans carte bancaire</li>
+          <li><i aria-hidden="true" class="bi bi-check-circle-fill"></i>Sans application à installer</li>
+          <li><i aria-hidden="true" class="bi bi-check-circle-fill"></i>Menu en ligne en quelques minutes</li>
         </ul>
       </div>
 
@@ -62,20 +62,20 @@
             <div class="lp-phone-head">
               <strong>Chez Awa</strong>
               <span>Choisissez vos plats et envoyez votre commande</span><br>
-              <span class="lp-phone-table"><i class="bi bi-cup-hot-fill"></i> Table 4</span>
+              <span class="lp-phone-table"><i aria-hidden="true" class="bi bi-cup-hot-fill"></i> Table 4</span>
             </div>
             <div class="lp-dish">
-              <div class="lp-dish-thumb"><i class="bi bi-egg-fried"></i></div>
+              <div class="lp-dish-thumb"><i aria-hidden="true" class="bi bi-egg-fried"></i></div>
               <div class="lp-dish-info"><strong>Riz au gras</strong><span>2 500 FCFA · 20 min</span></div>
               <div class="lp-dish-qty">1</div>
             </div>
             <div class="lp-dish">
-              <div class="lp-dish-thumb"><i class="bi bi-fire"></i></div>
+              <div class="lp-dish-thumb"><i aria-hidden="true" class="bi bi-fire"></i></div>
               <div class="lp-dish-info"><strong>Tô + sauce gombo</strong><span>2 000 FCFA · 15 min</span></div>
               <div class="lp-dish-qty">1</div>
             </div>
             <div class="lp-dish">
-              <div class="lp-dish-thumb"><i class="bi bi-cup-straw"></i></div>
+              <div class="lp-dish-thumb"><i aria-hidden="true" class="bi bi-cup-straw"></i></div>
               <div class="lp-dish-info"><strong>Bissap bien frais</strong><span>500 FCFA</span></div>
               <div class="lp-dish-qty">2</div>
             </div>
@@ -87,7 +87,7 @@
         </div>
 
         <div class="lp-ticket">
-          <div class="lp-ticket-title"><i class="bi bi-bell-fill"></i> Nouvelle commande</div>
+          <div class="lp-ticket-title"><i aria-hidden="true" class="bi bi-bell-fill"></i> Nouvelle commande</div>
           <strong>Table 4</strong>
           <hr>
           1 × Riz au gras<br>
@@ -97,7 +97,7 @@
           <em>« Sans piment, svp »</em>
         </div>
 
-        <div class="lp-ready"><i class="bi bi-check-circle-fill"></i> Commande prête</div>
+        <div class="lp-ready"><i aria-hidden="true" class="bi bi-check-circle-fill"></i> Commande prête</div>
       </div>
     </div>
     <div class="lp-band" aria-hidden="true"></div>
@@ -145,35 +145,35 @@
         </div>
         <ul class="lp-feature-list">
           <li>
-            <i class="bi bi-journal-richtext"></i>
+            <i aria-hidden="true" class="bi bi-journal-richtext"></i>
             <div><h3>Un menu toujours à jour</h3><p>Changez un prix, ajoutez une photo ou marquez un plat épuisé en quelques secondes.</p></div>
           </li>
           <li>
-            <i class="bi bi-pause-circle"></i>
+            <i aria-hidden="true" class="bi bi-pause-circle"></i>
             <div><h3>Mode rush</h3><p>Cuisine débordée ? Mettez une catégorie en pause le temps de rattraper.</p></div>
           </li>
           <li>
-            <i class="bi bi-cup-straw"></i>
+            <i aria-hidden="true" class="bi bi-cup-straw"></i>
             <div><h3>Suggestions qui font vendre</h3><p>Proposez un bissap ou un gingembre avec le riz au gras, juste avant l'envoi.</p></div>
           </li>
           <li>
-            <i class="bi bi-people"></i>
+            <i aria-hidden="true" class="bi bi-people"></i>
             <div><h3>Comptes pour la cuisine</h3><p>Vos cuisiniers voient les commandes et changent leur statut. Rien d'autre.</p></div>
           </li>
           <li>
-            <i class="bi bi-graph-up-arrow"></i>
+            <i aria-hidden="true" class="bi bi-graph-up-arrow"></i>
             <div><h3>Vos ventes en clair</h3><p>Chiffre du jour, de la semaine et du mois, plats les plus vendus, heures d'affluence.</p></div>
           </li>
           <li>
-            <i class="bi bi-image"></i>
+            <i aria-hidden="true" class="bi bi-image"></i>
             <div><h3>Votre logo, vos couleurs</h3><p>Votre menu porte le nom et le logo de votre établissement, pas le nôtre.</p></div>
           </li>
           <li>
-            <i class="bi bi-printer"></i>
+            <i aria-hidden="true" class="bi bi-printer"></i>
             <div><h3>Chevalets prêts à imprimer</h3><p>Téléchargez un QR code par table au format PDF et posez-le sur la table.</p></div>
           </li>
           <li>
-            <i class="bi bi-star"></i>
+            <i aria-hidden="true" class="bi bi-star"></i>
             <div><h3>Avis par plat</h3><p>Vos clients notent chaque plat. Vous savez ce qui plaît et ce qu'il faut revoir.</p></div>
           </li>
         </ul>
@@ -189,33 +189,33 @@
         </p>
         <div class="lp-local-grid">
           <div class="lp-local-item">
-            <i class="bi bi-cash-coin"></i>
+            <i aria-hidden="true" class="bi bi-cash-coin"></i>
             <h3>Tout en FCFA</h3>
             <p>Vos prix s'affichent en francs CFA, avec les espaces qu'il faut : 2 500 FCFA, pas 2500.</p>
           </div>
           <div class="lp-local-item">
-            <i class="bi bi-phone"></i>
+            <i aria-hidden="true" class="bi bi-phone"></i>
             <h3>Abonnement par Mobile Money</h3>
             <p>Payez votre abonnement comme vous payez déjà vos fournisseurs.</p>
             <div class="lp-pay"><span>Orange Money</span><span>Moov Money</span><span>Wave</span><span>Espèces</span></div>
           </div>
           <div class="lp-local-item">
-            <i class="bi bi-wallet2"></i>
+            <i aria-hidden="true" class="bi bi-wallet2"></i>
             <h3>Le client paie comme d'habitude</h3>
             <p>Pas de paiement en ligne imposé. Il règle à la caisse ou au serveur, en espèces ou par Mobile Money.</p>
           </div>
           <div class="lp-local-item">
-            <i class="bi bi-browser-chrome"></i>
+            <i aria-hidden="true" class="bi bi-browser-chrome"></i>
             <h3>Aucune application</h3>
             <p>Le menu s'ouvre dans le navigateur de n'importe quel smartphone. Rien à télécharger, pas de compte à créer.</p>
           </div>
           <div class="lp-local-item">
-            <i class="bi bi-translate"></i>
+            <i aria-hidden="true" class="bi bi-translate"></i>
             <h3>Français et anglais</h3>
             <p>Vos clients de passage changent de langue d'un geste. Vos plats gardent leurs vrais noms.</p>
           </div>
           <div class="lp-local-item">
-            <i class="bi bi-shop"></i>
+            <i aria-hidden="true" class="bi bi-shop"></i>
             <h3>Plusieurs établissements</h3>
             <p>Vous avez plusieurs restaurants ? Un seul compte pour tous les gérer.</p>
           </div>
@@ -268,7 +268,7 @@
             <p>Créez votre menu en quelques minutes. 7 jours gratuits, sans carte bancaire.</p>
           </div>
           <a href="{{ url_for('signup') }}" class="lp-btn lp-btn-primary">
-            <i class="bi bi-rocket-takeoff"></i> Créer mon compte
+            <i aria-hidden="true" class="bi bi-rocket-takeoff"></i> Créer mon compte
           </a>
         </div>
       </div>

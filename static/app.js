@@ -513,13 +513,13 @@
         var upsellTitle = translateKey("upsell_title") || "Vous pourriez aussi aimer";
         var addLabel = translateKey("upsell_add_btn") || "Ajouter";
         html += '<div class="mf-upsell-section">' +
-          '<div class="mf-upsell-title"><i class="bi bi-stars"></i>' + upsellTitle + '</div>';
+          '<div class="mf-upsell-title"><i aria-hidden="true" class="bi bi-stars"></i>' + upsellTitle + '</div>';
         upsell.forEach(function (sug) {
           html += '<div class="mf-upsell-item">' +
             '<span><span class="mf-upsell-name">' + escapeHtml(sug.name) + '</span>' +
             '<span class="mf-upsell-price">' + formatNumber(sug.price) + ' ' + currency + '</span></span>' +
             '<button type="button" class="mf-upsell-add-btn" data-suggest-id="' + escapeHtml(sug.id) + '">' +
-            '<i class="bi bi-plus-lg me-1"></i>' + addLabel + '</button>' +
+            '<i aria-hidden="true" class="bi bi-plus-lg me-1"></i>' + addLabel + '</button>' +
             '</div>';
         });
         html += '</div>';
@@ -690,10 +690,10 @@
           '<div class="mf-myorder-actions">' +
             '<button type="button" class="btn btn-outline-secondary btn-sm mf-myorder-addbtn mf-addto-btn" ' +
             'data-order-id="' + escapeHtml(order.id) + '" data-table-label="' + escapeHtml(order.table_label || "") + '">' +
-            '<i class="bi bi-plus-lg me-1"></i>' + (translateKey("add_dishes_btn") || "Ajouter des plats") + '</button>' +
+            '<i aria-hidden="true" class="bi bi-plus-lg me-1"></i>' + (translateKey("add_dishes_btn") || "Ajouter des plats") + '</button>' +
             '<button type="button" class="btn btn-outline-danger btn-sm mf-myorder-cancelbtn mf-cancel-order-trigger" ' +
             'data-order-id="' + order.id + '">' +
-            '<i class="bi bi-x-circle me-1"></i>' + (translateKey("cancel_order_btn") || "Annuler la commande") + '</button>' +
+            '<i aria-hidden="true" class="bi bi-x-circle me-1"></i>' + (translateKey("cancel_order_btn") || "Annuler la commande") + '</button>' +
           '</div>';
       }
 
@@ -977,7 +977,7 @@
             if (data.ok) {
               var thanksText = (window.MFTranslate && window.MFTranslate("review_thanks")) || "Merci pour votre avis !";
               card.innerHTML = '<div class="card-body p-4 text-center" style="color: var(--mf-accent-dark);">' +
-                '<i class="bi bi-check-circle-fill me-2"></i>' + thanksText + '</div>';
+                '<i aria-hidden="true" class="bi bi-check-circle-fill me-2"></i>' + thanksText + '</div>';
             } else {
               submitBtn.disabled = false;
               showToast(data.error || "Impossible d'enregistrer votre avis.", true);
@@ -1069,7 +1069,7 @@
             '</p>' +
             '<div class="d-flex gap-2">' +
               '<button class="btn btn-outline-secondary btn-sm flex-grow-1 mf-advance-btn" data-order-id="' + order.id + '">' + nextLabel + '</button>' +
-              '<button class="btn btn-outline-danger btn-sm mf-cancel-btn" data-order-id="' + order.id + '"><i class="bi bi-x-lg"></i></button>' +
+              '<button class="btn btn-outline-danger btn-sm mf-cancel-btn" aria-label="Annuler la commande" data-order-id="' + order.id + '"><i aria-hidden="true" class="bi bi-x-lg"></i></button>' +
             '</div>' +
           '</div>' +
         '</div>'
@@ -1081,14 +1081,18 @@
         btn.addEventListener("click", function () {
           fetch("/admin/commandes/" + btn.dataset.orderId + "/avancer", {
             method: "POST", headers: { "X-Requested-With": "fetch" }
-          }).then(refresh);
+          }).then(refresh).catch(function () {
+            showToast("Action impossible pour le moment. Vérifiez la connexion et réessayez.", true);
+          });
         });
       });
       container.querySelectorAll(".mf-cancel-btn").forEach(function (btn) {
         btn.addEventListener("click", function () {
           fetch("/admin/commandes/" + btn.dataset.orderId + "/annuler", {
             method: "POST", headers: { "X-Requested-With": "fetch" }
-          }).then(refresh);
+          }).then(refresh).catch(function () {
+            showToast("Action impossible pour le moment. Vérifiez la connexion et réessayez.", true);
+          });
         });
       });
     }
@@ -1142,7 +1146,9 @@
         if (!text) return;
         navigator.clipboard.writeText(text).then(function () {
           var original = btn.innerHTML;
-          btn.innerHTML = '<i class="bi bi-check-lg"></i> Copié';
+          var copiedLabel = (document.documentElement.lang === "en") ? "Copied" : "Copié";
+          btn.setAttribute("aria-live", "polite");
+          btn.innerHTML = '<i aria-hidden="true" class="bi bi-check-lg"></i> ' + copiedLabel;
           setTimeout(function () { btn.innerHTML = original; }, 1500);
         });
       });

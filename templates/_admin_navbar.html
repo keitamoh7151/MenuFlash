@@ -30,7 +30,7 @@
       {% if restaurant and restaurant.logo_url %}
         <img src="{{ restaurant.logo_url }}" alt="{{ restaurant.name }}" class="mf-navbar-logo">
       {% else %}
-        <span class="mf-navbar-logo-placeholder"><i class="bi bi-shop"></i></span>
+        <span class="mf-navbar-logo-placeholder"><i aria-hidden="true" class="bi bi-shop"></i></span>
       {% endif %}
       <span>{{ restaurant.name if restaurant else "MenuFlash" }}</span>
       {% if not current_user.is_owner %}
@@ -49,14 +49,14 @@
           <li class="nav-item">
             <a class="btn btn-sm {{ 'btn-primary' if request.endpoint == 'admin_dashboard' else 'btn-outline-secondary' }}"
                href="{{ url_for('admin_dashboard') }}">
-              <i class="bi bi-journal-richtext me-1"></i>Menu
+              <i aria-hidden="true" class="bi bi-journal-richtext me-1"></i>Menu
             </a>
           </li>
 
           <li class="nav-item">
             <a class="btn btn-sm position-relative {{ 'btn-primary' if request.endpoint == 'admin_orders' else 'btn-outline-secondary' }}"
                href="{{ url_for('admin_orders') }}">
-              <i class="bi bi-receipt-cutoff me-1"></i>Commandes
+              <i aria-hidden="true" class="bi bi-receipt-cutoff me-1"></i>Commandes
               <span id="nav-orders-badge"
       class="badge rounded-pill bg-danger ms-1 {{ '' if nav_active_orders_count else 'd-none' }}">{{ nav_active_orders_count }}</span>
             </a>
@@ -64,53 +64,53 @@
 
           <li class="nav-item dropdown">
             <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-              <i class="bi bi-shop-window me-1"></i>Boutique
+              <i aria-hidden="true" class="bi bi-shop-window me-1"></i>Boutique
             </button>
             <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end">
               <li><a class="dropdown-item" href="{{ url_for('public_menu', slug=restaurant.slug) }}" target="_blank" rel="noopener">
-                <i class="bi bi-eye me-2"></i>Voir le menu public</a></li>
+                <i aria-hidden="true" class="bi bi-eye me-2"></i>Voir le menu public</a></li>
               <li><a class="dropdown-item" href="{{ url_for('admin_qrcodes') }}">
-                <i class="bi bi-qr-code me-2"></i>Codes QR</a></li>
+                <i aria-hidden="true" class="bi bi-qr-code me-2"></i>Codes QR</a></li>
               <li><a class="dropdown-item" href="{{ url_for('admin_appearance') }}">
-                <i class="bi bi-palette me-2"></i>Apparence &amp; logo</a></li>
-              <li><a class="dropdown-item" href="{{ url_for('admin_hours') }}"><i class="bi bi-clock me-2"></i>Horaires d'ouverture</a></li>
-              <li><a class="dropdown-item" href="{{ url_for('admin_profile') }}"><i class="bi bi-person-vcard me-2"></i>Profil du restaurant</a></li>
-              {% if mf_menu_import is defined %}<li><a class="dropdown-item" href="{{ url_for('admin_menu_import') }}"><i class="bi bi-file-earmark-arrow-up me-2"></i>Importer un menu</a></li>{% endif %}
-            <li><a class="dropdown-item" href="{{ url_for('admin_takeaway_settings') }}"><i class="bi bi-bag-check me-2"></i>À emporter{% if restaurant is defined and not plan_has(restaurant, 'takeaway') %} <i class="bi bi-lock-fill ms-1 small"></i>{% endif %}</a></li>
+                <i aria-hidden="true" class="bi bi-palette me-2"></i>Apparence &amp; logo</a></li>
+              <li><a class="dropdown-item" href="{{ url_for('admin_hours') }}"><i aria-hidden="true" class="bi bi-clock me-2"></i>Horaires d'ouverture</a></li>
+              <li><a class="dropdown-item" href="{{ url_for('admin_profile') }}"><i aria-hidden="true" class="bi bi-person-vcard me-2"></i>Profil du restaurant</a></li>
+              {% if mf_menu_import is defined %}<li><a class="dropdown-item" href="{{ url_for('admin_menu_import') }}"><i aria-hidden="true" class="bi bi-file-earmark-arrow-up me-2"></i>Importer un menu</a></li>{% endif %}
+            <li><a class="dropdown-item" href="{{ url_for('admin_takeaway_settings') }}"><i aria-hidden="true" class="bi bi-bag-check me-2"></i>À emporter{% if restaurant is defined and not plan_has(restaurant, 'takeaway') %} <i aria-hidden="true" class="bi bi-lock-fill ms-1 small"></i>{% endif %}</a></li>
 </ul>
           </li>
 
           <li class="nav-item dropdown">
             <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-              <i class="bi bi-graph-up me-1"></i>Gestion
+              <i aria-hidden="true" class="bi bi-graph-up me-1"></i>Gestion
             </button>
             <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end">
               <li><a class="dropdown-item" href="{{ url_for('admin_statistics') }}">
-                <i class="bi bi-graph-up me-2"></i>Statistiques{% if restaurant is defined and not plan_has(restaurant, 'advanced_stats') %} <i class="bi bi-lock-fill ms-1 small"></i>{% endif %}</a></li>
+                <i aria-hidden="true" class="bi bi-graph-up me-2"></i>Statistiques{% if restaurant is defined and not plan_has(restaurant, 'advanced_stats') %} <i aria-hidden="true" class="bi bi-lock-fill ms-1 small"></i>{% endif %}</a></li>
               <li><a class="dropdown-item" href="{{ url_for('admin_team') }}">
-                <i class="bi bi-people me-2"></i>Équipe</a></li>
+                <i aria-hidden="true" class="bi bi-people me-2"></i>Équipe</a></li>
               <li><a class="dropdown-item" href="{{ url_for('admin_history') }}">
-                <i class="bi bi-clock-history me-2"></i>Historique</a></li>
+                <i aria-hidden="true" class="bi bi-clock-history me-2"></i>Historique</a></li>
               <li><hr class="dropdown-divider"></li>
               <li><a class="dropdown-item" href="{{ url_for('admin_plan') }}">
-                <i class="bi bi-gem me-2"></i>Ma formule <span class="badge text-bg-primary ms-1">{{ current_plan_label }}</span></a></li>
+                <i aria-hidden="true" class="bi bi-gem me-2"></i>Ma formule <span class="badge text-bg-primary ms-1">{{ current_plan_label }}</span></a></li>
             </ul>
           </li>
 
           <li class="nav-item dropdown">
             <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-              <i class="bi bi-person-circle me-1"></i>Compte
+              <i aria-hidden="true" class="bi bi-person-circle me-1"></i>Compte
             </button>
             <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end">
               <li><a class="dropdown-item" href="{{ url_for('account_devices') }}">
-                <i class="bi bi-laptop me-2"></i>Appareils connectés</a></li>
+                <i aria-hidden="true" class="bi bi-laptop me-2"></i>Appareils connectés</a></li>
               <li><a class="dropdown-item" href="{{ url_for('admin_security_log') }}">
-                <i class="bi bi-shield-lock me-2"></i>Journal de sécurité</a></li>
+                <i aria-hidden="true" class="bi bi-shield-lock me-2"></i>Journal de sécurité</a></li>
               <li><a class="dropdown-item" href="{{ url_for('change_password') }}">
-                <i class="bi bi-key me-2"></i>Mot de passe</a></li>
+                <i aria-hidden="true" class="bi bi-key me-2"></i>Mot de passe</a></li>
               <li><hr class="dropdown-divider"></li>
               <li><form method="post" action="{{ url_for('admin_logout') }}" class="d-inline m-0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="dropdown-item">
-                <i class="bi bi-box-arrow-right me-2"></i>Déconnexion</button></form></li>
+                <i aria-hidden="true" class="bi bi-box-arrow-right me-2"></i>Déconnexion</button></form></li>
             </ul>
           </li>
         </ul>
@@ -125,10 +125,10 @@
           </span>
         {% endif %}
         <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('account_devices') }}" title="Appareils connectés">
-          <i class="bi bi-laptop"></i><span class="d-none d-sm-inline ms-1">Appareils</span>
+          <i aria-hidden="true" class="bi bi-laptop"></i><span class="d-none d-sm-inline ms-1">Appareils</span>
         </a>
         <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('change_password') }}">
-          <i class="bi bi-key me-1"></i>Mot de passe
+          <i aria-hidden="true" class="bi bi-key me-1"></i>Mot de passe
         </a>
         <form method="post" action="{{ url_for('admin_logout') }}" class="d-inline m-0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-link btn-sm text-secondary">Déconnexion</button></form>
       </div>

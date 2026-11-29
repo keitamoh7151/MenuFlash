@@ -2,6 +2,7 @@
 {% block title %}Aperçu de l'import — {{ restaurant.name }}{% endblock %}
 {% block content %}
 {% include "_admin_navbar.html" %}
+<main id="contenu-principal" tabindex="-1">
 {% set s = result.summary %}
 {% set chips = {
   'new': ('Nouveau', 'mf-sa-badge-ok'), 'update': ('Mise à jour', 'mf-sa-badge-info'),
@@ -25,7 +26,7 @@
     <p class="small text-secondary">Catégories qui seront créées : {% for c in result.categories_new %}<span class="badge mf-sa-badge-info">{{ c }}</span> {% endfor %}</p>
   {% endif %}
   {% if s.error %}
-    <div class="alert alert-warning small"><i class="bi bi-exclamation-triangle-fill me-1"></i>
+    <div class="alert alert-warning small"><i aria-hidden="true" class="bi bi-exclamation-triangle-fill me-1"></i>
       {{ s.error }} ligne(s) contiennent une erreur et seront ignorées. Corrigez le fichier et réimportez-le pour les ajouter, ou continuez avec les autres.</div>
   {% endif %}
   {% if s.limit %}
@@ -34,8 +35,8 @@
 
   <div class="card mf-section-card mb-3"><div class="card-body">
     <div class="table-responsive">
-    <table class="table table-sm align-middle mb-0">
-      <thead class="small text-secondary"><tr><th>Ligne</th><th>Catégorie</th><th>Plat</th><th class="text-end">Prix</th><th>Prép.</th><th>Dispo</th><th>Résultat</th></tr></thead>
+    <table class="table table-sm align-middle mb-0"><caption class="visually-hidden">Aperçu des lignes à importer</caption>
+      <thead class="small text-secondary"><tr><th scope="col">Ligne</th><th scope="col">Catégorie</th><th scope="col">Plat</th><th scope="col" class="text-end">Prix</th><th scope="col">Prép.</th><th scope="col">Dispo</th><th scope="col">Résultat</th></tr></thead>
       <tbody>
       {% for r in result.rows %}
         <tr class="small {{ 'table-danger' if r.status == 'error' }}">
@@ -57,7 +58,7 @@
       <form method="post" action="{{ url_for('admin_menu_import_confirm') }}" data-mf-guard>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="token" value="{{ token }}">
-        <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg me-1"></i>Importer {{ s.importable }} plat{{ 's' if s.importable != 1 }}</button>
+        <button class="btn btn-primary" type="submit"><i aria-hidden="true" class="bi bi-check-lg me-1"></i>Importer {{ s.importable }} plat{{ 's' if s.importable != 1 }}</button>
       </form>
     {% else %}
       <div class="alert alert-info small mb-0">Aucune ligne à importer : tous les plats existent déjà, ou toutes les lignes sont en erreur.</div>
@@ -66,4 +67,5 @@
   </div>
   <div class="small text-secondary mt-2">Cet aperçu est valable 30 minutes.</div>
 </div>
+</main>
 {% endblock %}

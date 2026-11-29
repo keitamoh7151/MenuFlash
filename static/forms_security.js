@@ -37,11 +37,11 @@
     var btn = el("button", "mf-pwd-toggle");
     btn.type = "button";
     btn.setAttribute("aria-label", "Afficher le mot de passe");
-    btn.innerHTML = '<i class="bi bi-eye"></i>';
+    btn.innerHTML = '<i aria-hidden="true" class="bi bi-eye"></i>';
     btn.addEventListener("click", function () {
       var show = input.type === "password";
       input.type = show ? "text" : "password";
-      btn.innerHTML = show ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+      btn.innerHTML = show ? '<i aria-hidden="true" class="bi bi-eye-slash"></i>' : '<i aria-hidden="true" class="bi bi-eye"></i>';
       btn.setAttribute("aria-label", show ? "Masquer le mot de passe" : "Afficher le mot de passe");
       input.focus();
     });
@@ -131,7 +131,7 @@
       form.querySelectorAll('button[type="submit"]').forEach(function (b) {
         b.disabled = true;
         b.dataset.mfLabel = b.innerHTML;
-        b.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Envoi…';
+        b.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Envoi…';
       });
       // Si l'utilisateur revient sur la page (bouton retour), on réactive.
       setTimeout(function () {

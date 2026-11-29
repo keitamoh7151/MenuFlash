@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Commandes — {{ restaurant.name }}{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='orders_board.css') }}?v=3">
+<link rel="stylesheet" href="{{ static_v('orders_board.css') }}">
 {% endblock %}
 {% block content %}
 {% include "_admin_navbar.html" %}
+<main id="contenu-principal" tabindex="-1">
 
 <div class="container-fluid ob-wrap" id="ob-root"
      data-feed-url="{{ url_for('orders_board_feed') }}"
@@ -31,12 +32,12 @@
       {% endif %}
       <div class="ob-sound-wrap">
         <button type="button" class="ob-sound is-off" id="ob-sound" aria-live="polite">
-          <i class="bi bi-volume-mute-fill"></i><span>Activer le son</span>
+          <i aria-hidden="true" class="bi bi-volume-mute-fill"></i><span>Activer le son</span>
         </button>
         <div class="dropdown">
           <button type="button" class="btn btn-sm btn-outline-secondary ob-sound-settings" data-bs-toggle="dropdown"
                   data-bs-auto-close="outside" aria-expanded="false" aria-label="Réglages du son" title="Réglages du son">
-            <i class="bi bi-sliders"></i>
+            <i aria-hidden="true" class="bi bi-sliders"></i>
           </button>
           <div class="dropdown-menu dropdown-menu-end p-3 ob-sound-panel">
             <label class="small fw-semibold mb-1" for="ob-style">Style de son</label>
@@ -65,10 +66,10 @@
             </div>
             <div class="small fw-semibold mb-2">Écouter les sons</div>
             <div class="ob-sound-tests">
-              <button type="button" class="btn btn-sm btn-outline-secondary" data-ob-sound-test="new_order"><i class="bi bi-bell me-1"></i>Nouvelle commande</button>
-              <button type="button" class="btn btn-sm btn-outline-secondary" data-ob-sound-test="updated"><i class="bi bi-plus-circle me-1"></i>Plats ajoutés</button>
-              <button type="button" class="btn btn-sm btn-outline-secondary" data-ob-sound-test="cancelled"><i class="bi bi-x-circle me-1"></i>Annulation</button>
-              <button type="button" class="btn btn-sm btn-outline-secondary" data-ob-sound-test="call"><i class="bi bi-person-raised-hand me-1"></i>Appel d'une table</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-ob-sound-test="new_order"><i aria-hidden="true" class="bi bi-bell me-1"></i>Nouvelle commande</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-ob-sound-test="updated"><i aria-hidden="true" class="bi bi-plus-circle me-1"></i>Plats ajoutés</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-ob-sound-test="cancelled"><i aria-hidden="true" class="bi bi-x-circle me-1"></i>Annulation</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-ob-sound-test="call"><i aria-hidden="true" class="bi bi-person-raised-hand me-1"></i>Appel d'une table</button>
             </div>
             <p class="small text-secondary mt-2 mb-0">Réglages propres à <strong>cet appareil</strong>.</p>
           </div>
@@ -77,7 +78,7 @@
       <div class="dropdown">
         <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle ob-print-menu" id="ob-print-menu"
                 data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
-          <i class="bi bi-printer me-1"></i><span id="ob-print-state">Impression</span>
+          <i aria-hidden="true" class="bi bi-printer me-1"></i><span id="ob-print-state">Impression</span>
         </button>
         <div class="dropdown-menu dropdown-menu-end p-3 ob-print-panel">
           <div class="form-check form-switch mb-2">
@@ -91,12 +92,12 @@
             <option value="58">58 mm</option>
           </select>
           <button type="button" class="btn btn-sm btn-outline-secondary w-100 mb-2" id="ob-print-test">
-            <i class="bi bi-printer me-1"></i>Imprimer un ticket de test</button>
+            <i aria-hidden="true" class="bi bi-printer me-1"></i>Imprimer un ticket de test</button>
           <p class="small text-secondary mb-0">Sur ordinateur, pour imprimer sans la fenêtre de confirmation, lancez Chrome avec l'option <code>--kiosk-printing</code>.</p>
         </div>
       </div>
       <button type="button" class="btn btn-sm btn-outline-secondary" id="ob-kitchen" title="Plein écran, texte agrandi, écran toujours allumé">
-        <i class="bi bi-arrows-fullscreen me-1"></i><span>Mode cuisine</span>
+        <i aria-hidden="true" class="bi bi-arrows-fullscreen me-1"></i><span>Mode cuisine</span>
       </button>
       <div class="ob-views" role="tablist" aria-label="Affichage">
         <button type="button" class="ob-view is-active" data-ob-view="board" role="tab">En cours</button>
@@ -115,21 +116,21 @@
 
     <div class="ob-board" id="ob-board" data-active-col="nouvelle">
       <div class="ob-col ob-col--nouvelle" data-col="nouvelle">
-        <div class="ob-col-head"><i class="bi bi-bell-fill"></i><span>Nouvelles</span><b data-ob-count="nouvelle">0</b></div>
+        <div class="ob-col-head"><i aria-hidden="true" class="bi bi-bell-fill"></i><span>Nouvelles</span><b data-ob-count="nouvelle">0</b></div>
         <div class="ob-col-body" id="ob-col-nouvelle"></div>
       </div>
       <div class="ob-col ob-col--en_preparation" data-col="en_preparation">
-        <div class="ob-col-head"><i class="bi bi-fire"></i><span>En préparation</span><b data-ob-count="en_preparation">0</b></div>
+        <div class="ob-col-head"><i aria-hidden="true" class="bi bi-fire"></i><span>En préparation</span><b data-ob-count="en_preparation">0</b></div>
         <div class="ob-col-body" id="ob-col-en_preparation"></div>
       </div>
       <div class="ob-col ob-col--prete" data-col="prete">
-        <div class="ob-col-head"><i class="bi bi-check2-circle"></i><span>Prêtes à servir</span><b data-ob-count="prete">0</b></div>
+        <div class="ob-col-head"><i aria-hidden="true" class="bi bi-check2-circle"></i><span>Prêtes à servir</span><b data-ob-count="prete">0</b></div>
         <div class="ob-col-body" id="ob-col-prete"></div>
       </div>
     </div>
 
     <div class="ob-empty d-none" id="ob-empty">
-      <i class="bi bi-cup-hot"></i>
+      <i aria-hidden="true" class="bi bi-cup-hot"></i>
       <h2 class="h5 fw-bold mt-2 mb-1">Tout est à jour</h2>
       <p class="mb-0">Les nouvelles commandes apparaîtront ici automatiquement, avec un signal sonore.</p>
     </div>
@@ -148,17 +149,18 @@
     </div>
     <div class="ob-history" id="ob-history" aria-live="polite"></div>
     <div class="ob-pager d-none" id="ob-pager">
-      <button type="button" class="btn btn-sm btn-outline-secondary" id="ob-prev"><i class="bi bi-chevron-left"></i> Précédentes</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="ob-prev"><i aria-hidden="true" class="bi bi-chevron-left"></i> Précédentes</button>
       <span class="small text-secondary" id="ob-page"></span>
-      <button type="button" class="btn btn-sm btn-outline-secondary" id="ob-next">Suivantes <i class="bi bi-chevron-right"></i></button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="ob-next">Suivantes <i aria-hidden="true" class="bi bi-chevron-right"></i></button>
     </div>
   </section>
 
   <noscript><div class="alert alert-warning mt-3">JavaScript est nécessaire pour afficher les commandes en direct.</div></noscript>
 </div>
+</main>
 {% endblock %}
 {% block extra_scripts %}
-<script src="{{ url_for('static', filename='orders_board.js') }}?v=4"></script>
+<script src="{{ static_v('orders_board.js') }}"></script>
 {% endblock %}
 
 

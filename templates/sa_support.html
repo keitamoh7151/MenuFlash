@@ -2,11 +2,12 @@
 {% block title %}Vue support — {{ restaurant.name }}{% endblock %}
 {% block content %}
 {% include "_super_admin_navbar.html" %}
+<main id="contenu-principal" tabindex="-1">
 {% set r = restaurant %}
 <div class="container py-4" style="max-width: 1180px;">
 
   <div class="alert alert-info d-flex gap-2 small mb-3" role="note">
-    <i class="bi bi-eye-fill mt-1"></i>
+    <i aria-hidden="true" class="bi bi-eye-fill mt-1"></i>
     <div><strong>Vue support en lecture seule.</strong> Vous voyez les données de ce restaurant sans vous connecter à son compte
       et sans pouvoir rien modifier. Chaque consultation est enregistrée dans le journal de sécurité. Les téléphones et emails
       des clients sont masqués.</div>
@@ -26,12 +27,12 @@
         · dernière activité {{ h.last_activity|sa_ago }}
       </div>
     </div>
-    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('super_admin_restaurant_detail', restaurant_id=r.id) }}"><i class="bi bi-arrow-left me-1"></i>Fiche client</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('super_admin_restaurant_detail', restaurant_id=r.id) }}"><i aria-hidden="true" class="bi bi-arrow-left me-1"></i>Fiche client</a>
   </div>
 
   <ul class="nav nav-pills mb-3 flex-wrap gap-1">
     {% for key, label, icon in tabs %}
-      <li class="nav-item"><a class="nav-link {{ 'active' if tab == key }}" href="{{ url_for('super_admin_support_view', restaurant_id=r.id, onglet=key) }}"><i class="bi {{ icon }} me-1"></i>{{ label }}</a></li>
+      <li class="nav-item"><a class="nav-link {{ 'active' if tab == key }}" href="{{ url_for('super_admin_support_view', restaurant_id=r.id, onglet=key) }}"><i aria-hidden="true" class="bi {{ icon }} me-1"></i>{{ label }}</a></li>
     {% endfor %}
   </ul>
 
@@ -44,7 +45,7 @@
         <ul class="list-unstyled small mb-0">
           {% for i in issues %}
             <li class="d-flex gap-2 mb-2">
-              <i class="bi {{ {'danger': 'bi-x-octagon-fill text-danger', 'warning': 'bi-exclamation-triangle-fill text-warning', 'info': 'bi-info-circle-fill text-primary', 'ok': 'bi-check-circle-fill text-success'}[i.level] }} mt-1"></i>
+              <i aria-hidden="true" class="bi {{ {'danger': 'bi-x-octagon-fill text-danger', 'warning': 'bi-exclamation-triangle-fill text-warning', 'info': 'bi-info-circle-fill text-primary', 'ok': 'bi-check-circle-fill text-success'}[i.level] }} mt-1"></i>
               <div>{{ i.text }}{% if i.hint %}<div class="text-secondary">{{ i.hint }}</div>{% endif %}</div>
             </li>
           {% endfor %}
@@ -52,8 +53,8 @@
       </div></div>
       <div class="card mf-section-card"><div class="card-body">
         <h2 class="mf-section-title fs-6 mb-3">Formule et limites</h2>
-        <table class="table table-sm align-middle mb-0">
-          <thead class="small text-secondary"><tr><th>Fonctionnalité</th><th>Valeur</th><th>Utilisé</th></tr></thead>
+        <table class="table table-sm align-middle mb-0"><caption class="visually-hidden">Formule et limites</caption>
+          <thead class="small text-secondary"><tr><th scope="col">Fonctionnalité</th><th scope="col">Valeur</th><th scope="col">Utilisé</th></tr></thead>
           <tbody>
           {% for f in features %}
             <tr class="small"><td>{{ f.label }}</td>
@@ -105,15 +106,15 @@
           {% if c.is_paused %}<span class="badge mf-sa-badge-warning">en pause · masquée aux clients</span>{% endif %}
         </div>
         <div class="table-responsive">
-        <table class="table table-sm align-middle mb-0">
-          <thead class="small text-secondary"><tr><th>Plat</th><th class="text-end">Prix</th><th>Prép.</th><th>Photo</th><th>Disponibilité</th></tr></thead>
+        <table class="table table-sm align-middle mb-0"><caption class="visually-hidden">Plats de la catégorie</caption>
+          <thead class="small text-secondary"><tr><th scope="col">Plat</th><th scope="col" class="text-end">Prix</th><th scope="col">Prép.</th><th scope="col">Photo</th><th scope="col">Disponibilité</th></tr></thead>
           <tbody>
           {% for i in c.items %}
             <tr class="small {{ 'text-secondary' if not i.is_available }}">
               <td><strong>{{ i.name }}</strong>{% if i.description %}<div class="text-secondary">{{ i.description }}</div>{% endif %}</td>
               <td class="text-end text-nowrap">{{ '{:,}'.format(i.price).replace(',', ' ') }} {{ restaurant.currency }}</td>
               <td>{{ i.prep_minutes }} min</td>
-              <td>{% if i.photo_url %}<i class="bi bi-image-fill text-success"></i>{% else %}<i class="bi bi-image text-secondary"></i>{% endif %}</td>
+              <td>{% if i.photo_url %}<i aria-hidden="true" class="bi bi-image-fill text-success"></i>{% else %}<i aria-hidden="true" class="bi bi-image text-secondary"></i>{% endif %}</td>
               <td><span class="badge {{ 'mf-sa-badge-ok' if i.is_available else 'mf-sa-badge-danger' }}">{{ 'Disponible' if i.is_available else 'Épuisé' }}</span></td>
             </tr>
           {% else %}<tr><td colspan="5" class="small text-secondary">Catégorie vide.</td></tr>{% endfor %}
@@ -135,8 +136,8 @@
   </div>
   <div class="card mf-section-card"><div class="card-body">
     <div class="table-responsive">
-    <table class="table table-sm align-middle mb-0">
-      <thead class="small text-secondary"><tr><th>Référence</th><th>Date</th><th>Table / client</th><th>Articles</th><th class="text-end">Total</th><th>Statut</th></tr></thead>
+    <table class="table table-sm align-middle mb-0"><caption class="visually-hidden">Dernières commandes</caption>
+      <thead class="small text-secondary"><tr><th scope="col">Référence</th><th scope="col">Date</th><th scope="col">Table / client</th><th scope="col">Articles</th><th scope="col" class="text-end">Total</th><th scope="col">Statut</th></tr></thead>
       <tbody>
       {% for row in orders %}{% set o = row.order %}
         <tr class="small">
@@ -163,8 +164,8 @@
   {% elif tab == 'equipe' %}
   <div class="card mf-section-card"><div class="card-body">
     <div class="table-responsive">
-    <table class="table table-sm align-middle mb-0">
-      <thead class="small text-secondary"><tr><th>Compte</th><th>Rôle</th><th>État</th><th>Dernière connexion</th><th>Dernière activité</th><th>Sécurité</th></tr></thead>
+    <table class="table table-sm align-middle mb-0"><caption class="visually-hidden">Équipe</caption>
+      <thead class="small text-secondary"><tr><th scope="col">Compte</th><th scope="col">Rôle</th><th scope="col">État</th><th scope="col">Dernière connexion</th><th scope="col">Dernière activité</th><th scope="col">Sécurité</th></tr></thead>
       <tbody>
       {% for t in team %}{% set u = t.user %}
         <tr class="small">
@@ -214,7 +215,7 @@
       <div class="card mf-section-card mb-3"><div class="card-body">
         <h2 class="mf-section-title fs-6 mb-3">Horaires d'ouverture</h2>
         {% if hours and hours.enabled %}
-          <table class="table table-sm mb-0"><tbody>
+          <table class="table table-sm mb-0"><caption class="visually-hidden">Horaires d'ouverture</caption><tbody>
           {% for d in range(7) %}<tr class="small"><td>{{ hours.days[d] }}</td>
             <td>{% if hours.slots[d] %}{% for s in hours.slots[d] %}{{ s[0] }} → {{ s[1] }}{{ ' · ' if not loop.last }}{% endfor %}{% else %}<span class="text-secondary">fermé</span>{% endif %}</td></tr>{% endfor %}
           </tbody></table>
@@ -242,4 +243,5 @@
   </div>
   {% endif %}
 </div>
+</main>
 {% endblock %}

@@ -2,6 +2,7 @@
 {% block title %}Équipe d'administration — Super-admin{% endblock %}
 {% block content %}
 {% include "_super_admin_navbar.html" %}
+<main id="contenu-principal" tabindex="-1">
 <div class="container py-4" style="max-width: 1040px;">
   <div class="mb-3">
     <h1 class="h4 fw-bold mb-1">Équipe d'administration</h1>
@@ -19,11 +20,11 @@
 
   {% if last_invite %}
     <div class="card mf-section-card mb-3 border-success-subtle"><div class="card-body">
-      <h2 class="mf-section-title fs-6 mb-2"><i class="bi bi-envelope-check me-1 text-success"></i>Invitation envoyée à {{ last_invite.email }}</h2>
+      <h2 class="mf-section-title fs-6 mb-2"><i aria-hidden="true" class="bi bi-envelope-check me-1 text-success"></i>Invitation envoyée à {{ last_invite.email }}</h2>
       <p class="small text-secondary mb-2">Si l'email n'arrive pas, envoyez ce lien à la personne (WhatsApp). Valable 72 heures, à usage unique. <strong>Ce lien n'est affiché qu'une seule fois.</strong></p>
       <div class="input-group input-group-sm">
         <input type="text" class="form-control" value="{{ last_invite.link }}" readonly aria-label="Lien d'invitation">
-        <button class="btn btn-outline-secondary mf-copy-btn" type="button" data-copy-text="{{ last_invite.link }}"><i class="bi bi-clipboard me-1"></i>Copier</button>
+        <button class="btn btn-outline-secondary mf-copy-btn" type="button" data-copy-text="{{ last_invite.link }}"><i aria-hidden="true" class="bi bi-clipboard me-1"></i>Copier</button>
       </div>
     </div></div>
   {% endif %}
@@ -46,7 +47,7 @@
           {% if row.state == 'pending' %}
             <form method="post" action="{{ url_for('super_admin_admin_resend', user_id=u.id) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-arrow-repeat me-1"></i>Renvoyer</button>
+              <button class="btn btn-sm btn-outline-secondary" type="submit"><i aria-hidden="true" class="bi bi-arrow-repeat me-1"></i>Renvoyer</button>
             </form>
           {% endif %}
         </div>
@@ -57,18 +58,18 @@
             <form method="post" action="{{ url_for('super_admin_admin_role', user_id=u.id) }}" class="col-md-7 d-flex flex-wrap gap-2 align-items-end">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <div><label class="form-label small mb-1">Rôle</label>
-                <select name="role" class="form-select form-select-sm">
+                <select aria-label="Rôle" name="role" class="form-select form-select-sm">
                   {% for key, (label, desc, badge) in roles.items() %}<option value="{{ key }}" {{ 'selected' if row.role == key }}>{{ label }}</option>{% endfor %}
                 </select></div>
               <div><label class="form-label small mb-1">Votre mot de passe</label>
-                <input type="password" name="confirm_password" class="form-control form-control-sm" autocomplete="current-password" required></div>
+                <input aria-label="Votre mot de passe" type="password" name="confirm_password" class="form-control form-control-sm" autocomplete="current-password" required></div>
               <button class="btn btn-sm btn-outline-secondary" type="submit">Changer le rôle</button>
             </form>
             <form method="post" action="{{ url_for('super_admin_admin_enable' if row.state == 'disabled' else 'super_admin_admin_disable', user_id=u.id) }}"
                   class="col-md-5 d-flex flex-wrap gap-2 align-items-end">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <div><label class="form-label small mb-1">Votre mot de passe</label>
-                <input type="password" name="confirm_password" class="form-control form-control-sm" autocomplete="current-password" required></div>
+                <input aria-label="Votre mot de passe" type="password" name="confirm_password" class="form-control form-control-sm" autocomplete="current-password" required></div>
               <button class="btn btn-sm {{ 'btn-outline-success' if row.state == 'disabled' else 'btn-outline-danger' }}" type="submit">
                 {{ 'Réactiver' if row.state == 'disabled' else 'Désactiver (déconnexion immédiate)' }}</button>
             </form>
@@ -77,7 +78,7 @@
         {% endif %}
       </div>
     {% endfor %}
-    {% if admins_left <= 1 %}<div class="small text-secondary mt-2"><i class="bi bi-shield-check me-1"></i>Il doit toujours rester au moins un administrateur actif : le dernier ne peut être ni rétrogradé ni désactivé.</div>{% endif %}
+    {% if admins_left <= 1 %}<div class="small text-secondary mt-2"><i aria-hidden="true" class="bi bi-shield-check me-1"></i>Il doit toujours rester au moins un administrateur actif : le dernier ne peut être ni rétrogradé ni désactivé.</div>{% endif %}
   </div></div>
 
   <div class="card mf-section-card"><div class="card-body">
@@ -95,8 +96,9 @@
         </select></div>
       <div class="col-md-4"><label class="form-label small" for="sa-inv-pwd">Votre mot de passe</label>
         <input type="password" id="sa-inv-pwd" name="confirm_password" class="form-control" autocomplete="current-password" required></div>
-      <div class="col-md-3"><button class="btn btn-primary w-100" type="submit"><i class="bi bi-send me-1"></i>Inviter</button></div>
+      <div class="col-md-3"><button class="btn btn-primary w-100" type="submit"><i aria-hidden="true" class="bi bi-send me-1"></i>Inviter</button></div>
     </form>
   </div></div>
 </div>
+</main>
 {% endblock %}

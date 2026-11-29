@@ -17,7 +17,7 @@
   </div>
   <div class="d-flex flex-wrap gap-2 mb-3">
     {% for s in h.steps %}
-      <span class="badge {{ 'mf-sa-badge-ok' if s.done else 'mf-sa-badge-muted' }}"><i class="bi {{ 'bi-check-lg' if s.done else 'bi-circle' }} me-1"></i>{{ s.label }}</span>
+      <span class="badge {{ 'mf-sa-badge-ok' if s.done else 'mf-sa-badge-muted' }}"><i aria-hidden="true" class="bi {{ 'bi-check-lg' if s.done else 'bi-circle' }} me-1"></i>{{ s.label }}</span>
     {% endfor %}
   </div>
 
@@ -25,7 +25,7 @@
   <ul class="list-unstyled small mb-3">
     {% for i in mf_sa_ops.issues %}
       <li class="d-flex gap-2 mb-2">
-        <i class="bi {{ {'danger': 'bi-x-octagon-fill text-danger', 'warning': 'bi-exclamation-triangle-fill text-warning', 'info': 'bi-info-circle-fill text-primary', 'ok': 'bi-check-circle-fill text-success'}[i.level] }} mt-1"></i>
+        <i aria-hidden="true" class="bi {{ {'danger': 'bi-x-octagon-fill text-danger', 'warning': 'bi-exclamation-triangle-fill text-warning', 'info': 'bi-info-circle-fill text-primary', 'ok': 'bi-check-circle-fill text-success'}[i.level] }} mt-1"></i>
         <div>{{ i.text }}{% if i.hint %}<div class="text-secondary">{{ i.hint }}</div>{% endif %}</div>
       </li>
     {% endfor %}
@@ -33,7 +33,7 @@
 
   {% if sa_can('super_admin_support_view') %}
     <a class="btn btn-sm btn-primary w-100 mb-2" href="{{ url_for('super_admin_support_view', restaurant_id=restaurant.id) }}">
-      <i class="bi bi-life-preserver me-1"></i>Vue support (lecture seule)</a>
+      <i aria-hidden="true" class="bi bi-life-preserver me-1"></i>Vue support (lecture seule)</a>
     <div class="small text-secondary mb-0">Voir son menu, ses commandes, son équipe et ses réglages sans vous connecter à son compte.</div>
   {% endif %}
 

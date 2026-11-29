@@ -19,7 +19,7 @@
 
 <header class="mf-hero">
   <div class="mf-lang-toggle" role="group" aria-label="Choisir la langue / Choose language">
-    <i class="bi bi-translate mf-lang-icon"></i>
+    <i aria-hidden="true" class="bi bi-translate mf-lang-icon"></i>
     <button type="button" class="mf-lang-btn active" data-lang="fr">FR</button>
     <button type="button" class="mf-lang-btn" data-lang="en">EN</button>
   </div>
@@ -27,7 +27,7 @@
   <p class="mf-subtitle mb-0" data-i18n="order_ref_prefix">Suivi de votre commande</p>
 </header>
 
-<main class="container" style="max-width: 540px; margin-top: -32px;">
+<main id="contenu-principal" tabindex="-1" class="container" style="max-width: 540px; margin-top: -32px;">
   <div class="card mf-order-card mb-3" id="order-status-root"
        data-poll-url="{{ url_for('order_status_json', slug=restaurant.slug, order_id=order.id) }}"
        data-cancel-url="{{ url_for('cancel_order_by_client', slug=restaurant.slug, order_id=order.id) }}"
@@ -38,7 +38,7 @@
         <span class="mf-status-badge badge mf-status-{{ order.status }}" id="status-badge" data-i18n="status_{{ order.status }}">{{ status_labels[order.status] }}</span>
         {% if order.status == 'nouvelle' %}
           <button type="button" class="btn btn-outline-danger btn-sm" id="cancel-order-btn" data-i18n="cancel_order_btn">
-            <i class="bi bi-x-circle me-1"></i>Annuler la commande
+            <i aria-hidden="true" class="bi bi-x-circle me-1"></i>Annuler la commande
           </button>
         {% endif %}
       </div>
@@ -75,7 +75,7 @@
           <div class="mf-ref-number"><strong>#{{ order.id }}</strong></div>
         {% endif %}
         {% if tk and tk.pickup %}
-          <div class="mf-ref-pickup"><i class="bi bi-bag-check me-1"></i><span data-i18n="pickup_time_label">Retrait</span> :
+          <div class="mf-ref-pickup"><i aria-hidden="true" class="bi bi-bag-check me-1"></i><span data-i18n="pickup_time_label">Retrait</span> :
             {% if tk.asap %}<span data-i18n="pickup_asap">dès que possible</span> (~{{ tk.pickup }}){% else %}{{ tk.pickup }}{% endif %}
           </div>
         {% endif %}
@@ -83,7 +83,7 @@
 
       {% if order.status not in ['servie', 'annulee'] and order.estimated_prep_minutes %}
         <p class="small mb-3" style="color: var(--mf-accent-dark);">
-          <i class="bi bi-clock-history me-1"></i>
+          <i aria-hidden="true" class="bi bi-clock-history me-1"></i>
           <span data-i18n="prep_time_label">Temps de préparation estimé</span> : ~{{ order.estimated_prep_minutes }} <span data-i18n="prep_time_min">min</span>
         </p>
       {% endif %}
@@ -125,13 +125,13 @@
               <div class="mf-star-picker" data-item-id="{{ item.id }}">
                 <input type="hidden" name="rating_{{ item.id }}" value="0">
                 {% for n in range(1, 6) %}
-                  <i class="bi bi-star mf-star" data-value="{{ n }}"></i>
+                  <i aria-hidden="true" class="bi bi-star mf-star" data-value="{{ n }}"></i>
                 {% endfor %}
               </div>
             </div>
           {% endfor %}
         </div>
-        <textarea id="review-comment" class="form-control mt-2" rows="2" maxlength="500" data-i18n-placeholder="review_comment_placeholder" placeholder="Un commentaire pour le restaurant (optionnel)"></textarea>
+        <textarea aria-label="Commentaire / Comment" id="review-comment" class="form-control mt-2" rows="2" maxlength="500" data-i18n-placeholder="review_comment_placeholder" placeholder="Un commentaire pour le restaurant (optionnel)"></textarea>
         <button type="button" class="btn btn-primary w-100 mt-3" id="review-submit-btn" data-i18n="review_submit">Envoyer mon avis</button>
       </div>
     </div>
@@ -143,16 +143,16 @@
 
   <a class="btn btn-outline-secondary w-100 mb-4" data-i18n="back_to_menu"
      href="{{ url_for('public_menu', slug=restaurant.slug, qr=qr_slug(order.qr_code_id)) if (order.qr_code_id and not tk) else url_for('public_menu', slug=restaurant.slug) }}">
-    <i class="bi bi-arrow-left me-1"></i> Retour au menu
+    <i aria-hidden="true" class="bi bi-arrow-left me-1"></i> Retour au menu
   </a>
 </main>
 
-<div class="modal fade" id="cancel-order-modal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="cancel-order-modal" tabindex="-1" aria-hidden="true" aria-labelledby="cancel-order-modal-title">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-body text-center p-4">
-        <div class="mb-3"><i class="bi bi-exclamation-triangle-fill text-danger" style="font-size: 2.2rem;"></i></div>
-        <h5 class="mb-2" data-i18n="cancel_order_confirm_title">Annuler cette commande ?</h5>
+        <div class="mb-3"><i aria-hidden="true" class="bi bi-exclamation-triangle-fill text-danger" style="font-size: 2.2rem;"></i></div>
+        <h5 class="mb-2" data-i18n="cancel_order_confirm_title" id="cancel-order-modal-title">Annuler cette commande ?</h5>
         <p class="text-secondary small mb-0" data-i18n="cancel_order_confirm_body">Cette action est définitive. La cuisine sera informée immédiatement.</p>
       </div>
       <div class="modal-footer border-0 justify-content-center pb-4">

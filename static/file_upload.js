@@ -45,7 +45,7 @@
     var clear = document.createElement("button");
     clear.type = "button"; clear.className = "mf-file-clear"; clear.hidden = true;
     clear.setAttribute("aria-label", "Retirer le fichier");
-    clear.innerHTML = '<i class="bi bi-x-lg"></i>';
+    clear.innerHTML = '<i aria-hidden="true" class="bi bi-x-lg"></i>';
     wrap.appendChild(clear);
 
     var error = document.createElement("div");

@@ -567,3 +567,6 @@ a, .btn, .card, .form-control, .form-select {
 .mf-avail-switch:checked { border-color: var(--mf-accent-text); }
 .mf-avail-form .form-check { display: flex; align-items: center; gap: .5rem; }
 .mf-avail-form .form-check-input { float: none; margin: 0; }
+
+/* FE-18 : anneau de focus sur le thème choisi au clavier */
+.mf-theme-radio:focus-visible + .mf-theme-card { outline: 3px solid #8a5a00; outline-offset: 2px; }

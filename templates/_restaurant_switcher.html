@@ -9,7 +9,7 @@
   <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button"
           id="mf-restaurant-switcher-toggle"
           data-bs-toggle="dropdown" aria-expanded="false" title="Changer de restaurant">
-    <i class="bi bi-shop me-1"></i>{{ restaurant.name if restaurant else "" }}
+    <i aria-hidden="true" class="bi bi-shop me-1"></i>{{ restaurant.name if restaurant else "" }}
   </button>
   <ul class="dropdown-menu dropdown-menu-dark">
     {% for r in owner_restaurants %}
@@ -18,7 +18,7 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="restaurant_id" value="{{ r.id }}">
           <button type="submit" class="dropdown-item {{ 'active' if restaurant and r.id == restaurant.id else '' }}">
-            <i class="bi bi-shop me-1"></i>{{ r.name }}
+            <i aria-hidden="true" class="bi bi-shop me-1"></i>{{ r.name }}
           </button>
         </form>
       </li>
@@ -26,7 +26,7 @@
     <li><hr class="dropdown-divider"></li>
     <li>
       <button type="button" class="dropdown-item" id="open-new-restaurant-modal-btn">
-        <i class="bi bi-plus-circle me-1"></i>Nouveau restaurant
+        <i aria-hidden="true" class="bi bi-plus-circle me-1"></i>Nouveau restaurant
       </button>
     </li>
   </ul>

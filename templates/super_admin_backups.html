@@ -3,10 +3,12 @@
 {% macro size(b) %}{% if b is none %}—{% elif b < 1048576 %}{{ '%.0f' % (b / 1024) }} Ko{% else %}{{ '%.1f' % (b / 1048576) }} Mo{% endif %}{% endmacro %}
 {% block content %}
 {% include "_super_admin_navbar.html" %}
+<main id="contenu-principal" tabindex="-1">
+<h1 class="visually-hidden">{{ self.title() }}</h1>
 <div class="container py-4" style="max-width: 1180px;">
 
   {% if stale %}
-    <div class="alert alert-danger small"><i class="bi bi-exclamation-octagon-fill me-1"></i>
+    <div class="alert alert-danger small"><i aria-hidden="true" class="bi bi-exclamation-octagon-fill me-1"></i>
       <strong>Aucune sauvegarde récente.</strong> {% if last %}La dernière date du {{ last.strftime('%d/%m/%Y à %H:%M') }} (UTC).{% else %}Aucune sauvegarde n'a encore été faite.{% endif %}
       Créez-en une maintenant et vérifiez la planification ci-dessous.</div>
   {% endif %}
@@ -32,8 +34,8 @@
     </div></div>
     <div class="col-md-6 col-lg-3"><div class="card mf-stat-card p-3 h-100">
       <div class="small text-secondary text-uppercase">Planification</div>
-      <div class="small mt-1"><i class="bi bi-{{ 'check-circle-fill text-success' if auto_on else 'x-circle-fill text-danger' }} me-1"></i>Interne (pendant l'activité)</div>
-      <div class="small"><i class="bi bi-{{ 'check-circle-fill text-success' if cron_ok else 'x-circle-fill text-danger' }} me-1"></i>Nocturne (GitHub Actions)</div>
+      <div class="small mt-1"><i aria-hidden="true" class="bi bi-{{ 'check-circle-fill text-success' if auto_on else 'x-circle-fill text-danger' }} me-1"></i>Interne (pendant l'activité)</div>
+      <div class="small"><i aria-hidden="true" class="bi bi-{{ 'check-circle-fill text-success' if cron_ok else 'x-circle-fill text-danger' }} me-1"></i>Nocturne (GitHub Actions)</div>
     </div></div>
   </div>
 
@@ -45,11 +47,11 @@
             <p class="small text-secondary mb-0">Stockées dans la base : protègent contre les erreurs de manipulation. Les {{ keep_local }} plus récentes sont conservées.</p></div>
           <form method="post" action="{{ url_for('super_admin_backup_create') }}" data-mf-guard>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-cloud-arrow-up me-1"></i>Sauvegarder maintenant</button>
+            <button class="btn btn-primary btn-sm" type="submit"><i aria-hidden="true" class="bi bi-cloud-arrow-up me-1"></i>Sauvegarder maintenant</button>
           </form>
         </div>
-        <div class="table-responsive"><table class="table table-sm align-middle mb-0">
-          <thead class="small text-secondary"><tr><th>N°</th><th>Date (UTC)</th><th>Type</th><th>Taille</th><th>Lignes</th><th>Hors site</th><th></th></tr></thead>
+        <div class="table-responsive"><table class="table table-sm align-middle mb-0"><caption class="visually-hidden">Copies locales</caption>
+          <thead class="small text-secondary"><tr><th scope="col">N°</th><th scope="col">Date (UTC)</th><th scope="col">Type</th><th scope="col">Taille</th><th scope="col">Lignes</th><th scope="col">Hors site</th><th scope="col"></th></tr></thead>
           <tbody>
           {% for b in backups %}
             <tr class="small">
@@ -60,22 +62,22 @@
               <td>{{ b.rows_count }}</td>
               <td><span class="badge {{ offsite_labels.get(b.offsite_status, ('?', 'mf-sa-badge-muted'))[1] }}" title="{{ b.offsite_error or '' }}">{{ offsite_labels.get(b.offsite_status, (b.offsite_status, ''))[0] }}</span></td>
               <td class="text-end text-nowrap">
-                <a class="btn btn-sm btn-outline-secondary border-0" href="{{ url_for('super_admin_backup_download', backup_id=b.id) }}" title="Télécharger sur mon PC"><i class="bi bi-download"></i></a>
+                <a class="btn btn-sm btn-outline-secondary border-0" href="{{ url_for('super_admin_backup_download', backup_id=b.id) }}" title="Télécharger sur mon PC"><i aria-hidden="true" class="bi bi-download"></i></a>
                 <form method="post" action="{{ url_for('super_admin_backup_test') }}" class="d-inline">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="source" value="local"><input type="hidden" name="backup_id" value="{{ b.id }}">
-                  <button class="btn btn-sm btn-outline-secondary border-0" type="submit" title="Tester (sans rien modifier)"><i class="bi bi-clipboard-check"></i></button></form>
+                  <button aria-label="Tester (sans rien modifier)" class="btn btn-sm btn-outline-secondary border-0" type="submit" title="Tester (sans rien modifier)"><i aria-hidden="true" class="bi bi-clipboard-check"></i></button></form>
                 {% if offsite_ok and b.offsite_status != 'ok' %}
                 <form method="post" action="{{ url_for('super_admin_backup_offsite', backup_id=b.id) }}" class="d-inline">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <button class="btn btn-sm btn-outline-secondary border-0" type="submit" title="Envoyer hors site"><i class="bi bi-cloud-upload"></i></button></form>
+                  <button aria-label="Envoyer hors site" class="btn btn-sm btn-outline-secondary border-0" type="submit" title="Envoyer hors site"><i aria-hidden="true" class="bi bi-cloud-upload"></i></button></form>
                 {% endif %}
-                <button class="btn btn-sm btn-outline-danger border-0" type="button" title="Restaurer"
+                <button aria-label="Restaurer" class="btn btn-sm btn-outline-danger border-0" type="button" title="Restaurer"
                         data-bs-toggle="modal" data-bs-target="#restore-modal"
                         data-source="local" data-backup-id="{{ b.id }}" data-label="la copie locale n°{{ b.id }} du {{ b.created_at.strftime('%d/%m/%Y %H:%M') }}">
-                  <i class="bi bi-arrow-counterclockwise"></i></button>
+                  <i aria-hidden="true" class="bi bi-arrow-counterclockwise"></i></button>
                 <form method="post" action="{{ url_for('super_admin_backup_delete', backup_id=b.id) }}" class="d-inline mf-confirm" data-confirm-message="Supprimer la copie locale n°{{ b.id }} ?">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <button class="btn btn-sm btn-outline-secondary border-0" type="submit" title="Supprimer"><i class="bi bi-trash3"></i></button></form>
+                  <button aria-label="Supprimer" class="btn btn-sm btn-outline-secondary border-0" type="submit" title="Supprimer"><i aria-hidden="true" class="bi bi-trash3"></i></button></form>
               </td>
             </tr>
           {% else %}<tr><td colspan="7" class="small text-secondary">Aucune sauvegarde pour le moment.</td></tr>{% endfor %}
@@ -90,8 +92,8 @@
         {% elif offsite_error %}
           <div class="alert alert-danger small mb-0">Connexion au stockage hors site impossible : {{ offsite_error }}</div>
         {% else %}
-          <div class="table-responsive"><table class="table table-sm align-middle mb-0">
-            <thead class="small text-secondary"><tr><th>Fichier</th><th>Date</th><th>Taille</th><th></th></tr></thead>
+          <div class="table-responsive"><table class="table table-sm align-middle mb-0"><caption class="visually-hidden">Copies hors site</caption>
+            <thead class="small text-secondary"><tr><th scope="col">Fichier</th><th scope="col">Date</th><th scope="col">Taille</th><th scope="col"></th></tr></thead>
             <tbody>
             {% for o in offsite_items %}
               <tr class="small">
@@ -101,11 +103,11 @@
                 <td class="text-end text-nowrap">
                   <form method="post" action="{{ url_for('super_admin_backup_test') }}" class="d-inline">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="source" value="offsite"><input type="hidden" name="key" value="{{ o.key }}">
-                    <button class="btn btn-sm btn-outline-secondary border-0" type="submit" title="Tester"><i class="bi bi-clipboard-check"></i></button></form>
-                  <button class="btn btn-sm btn-outline-danger border-0" type="button" title="Restaurer"
+                    <button aria-label="Tester" class="btn btn-sm btn-outline-secondary border-0" type="submit" title="Tester"><i aria-hidden="true" class="bi bi-clipboard-check"></i></button></form>
+                  <button aria-label="Restaurer" class="btn btn-sm btn-outline-danger border-0" type="button" title="Restaurer"
                           data-bs-toggle="modal" data-bs-target="#restore-modal"
                           data-source="offsite" data-key="{{ o.key }}" data-label="la copie hors site {{ o.name }}">
-                    <i class="bi bi-arrow-counterclockwise"></i></button>
+                    <i aria-hidden="true" class="bi bi-arrow-counterclockwise"></i></button>
                 </td>
               </tr>
             {% else %}<tr><td colspan="4" class="small text-secondary">Aucune copie hors site pour le moment.</td></tr>{% endfor %}
@@ -120,14 +122,14 @@
         <p class="small text-secondary">Fichier <code>.mfbak</code> (chiffré) ou <code>.json.gz</code>, {{ max_upload_mb }} Mo maximum.</p>
         <form method="post" action="{{ url_for('super_admin_backup_restore_file') }}" enctype="multipart/form-data" data-mf-guard autocomplete="off">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="source" value="file">
-          <input type="file" name="file" class="form-control form-control-sm mb-2" accept=".mfbak,.gz" required>
+          <input aria-label="Fichier de sauvegarde à restaurer" type="file" name="file" class="form-control form-control-sm mb-2" accept=".mfbak,.gz" required>
           <div class="form-check mb-2">
             <input class="form-check-input" type="checkbox" name="test_only" value="1" id="test-only" checked>
             <label class="form-check-label small" for="test-only">Seulement tester le fichier (ne rien modifier)</label>
           </div>
           <div id="file-restore-fields" class="d-none">
-            <input type="text" name="confirm" class="form-control form-control-sm mb-2" placeholder="Tapez RESTAURER" autocomplete="off" spellcheck="false">
-            <input type="password" name="password" class="form-control form-control-sm mb-2" placeholder="Votre mot de passe" autocomplete="current-password">
+            <input aria-label="Confirmation : tapez RESTAURER" type="text" name="confirm" class="form-control form-control-sm mb-2" placeholder="Tapez RESTAURER" autocomplete="off" spellcheck="false">
+            <input aria-label="Votre mot de passe" type="password" name="password" class="form-control form-control-sm mb-2" placeholder="Votre mot de passe" autocomplete="current-password">
           </div>
           <button class="btn btn-sm btn-outline-danger w-100" type="submit" id="file-submit">Tester le fichier</button>
         </form>
@@ -136,7 +138,7 @@
       <div class="card mf-section-card"><div class="card-body small">
         <h2 class="mf-section-title fs-6 mb-2">Bonnes pratiques</h2>
         <ul class="ps-3 mb-0">
-          <li>Testez une sauvegarde chaque semaine (icône <i class="bi bi-clipboard-check"></i>).</li>
+          <li>Testez une sauvegarde chaque semaine (icône <i aria-hidden="true" class="bi bi-clipboard-check"></i>).</li>
           <li>Téléchargez une copie sur votre PC une fois par mois.</li>
           <li>Gardez la clé <code>BACKUP_ENCRYPTION_KEY</code> dans un gestionnaire de mots de passe : sans elle, les copies chiffrées sont illisibles.</li>
           <li>Une restauration remplace <strong>toutes</strong> les données, y compris les mots de passe : vous serez déconnecté.</li>
@@ -146,15 +148,15 @@
   </div>
 </div>
 
-<div class="modal fade" id="restore-modal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="restore-modal" tabindex="-1" aria-hidden="true" aria-labelledby="restore-modal-title">
   <div class="modal-dialog modal-dialog-centered">
     <form method="post" action="{{ url_for('super_admin_backup_restore') }}" class="modal-content" data-mf-guard autocomplete="off">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="source" id="restore-source">
       <input type="hidden" name="backup_id" id="restore-backup-id">
       <input type="hidden" name="key" id="restore-key">
-      <div class="modal-header border-0"><h5 class="modal-title text-danger"><i class="bi bi-exclamation-triangle-fill me-2"></i>Restaurer les données</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-header border-0"><h5 class="modal-title text-danger" id="restore-modal-title"><i aria-hidden="true" class="bi bi-exclamation-triangle-fill me-2"></i>Restaurer les données</h5>
+        <button aria-label="Fermer" type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
       <div class="modal-body">
         <p class="small">Vous allez remplacer <strong>toutes les données actuelles</strong> (restaurants, comptes, menus, commandes, paiements…) par celles de <strong id="restore-label"></strong>.</p>
         <ul class="small text-secondary ps-3">
@@ -174,6 +176,7 @@
     </form>
   </div>
 </div>
+</main>
 {% endblock %}
 {% block extra_scripts %}
 <script nonce="{{ csp_nonce() }}">

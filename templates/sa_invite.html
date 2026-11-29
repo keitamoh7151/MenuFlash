@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Rejoindre l'équipe d'administration — MenuFlash{% endblock %}
 {% block content %}
+<main id="contenu-principal" tabindex="-1">
 <div class="mf-auth-bg">
   <div class="card mf-auth-card p-2" style="max-width: 440px;">
     <div class="card-body p-4">
       {% if state == 'form' %}
         <div class="text-center mb-4">
-          <i class="bi bi-person-gear" style="font-size: 1.8rem; color: var(--mf-accent);"></i>
+          <i aria-hidden="true" class="bi bi-person-gear" style="font-size: 1.8rem; color: var(--mf-accent);"></i>
           <h1 class="h5 fw-bold mt-2 mb-1">Bienvenue{{ (' ' ~ name) if name }} !</h1>
           <p class="text-secondary small mb-0">Choisissez votre mot de passe pour rejoindre l'équipe d'administration de MenuFlash
             avec le rôle <strong>{{ role_label }}</strong>. Une double authentification vous sera demandée ensuite.</p>
@@ -33,7 +34,7 @@
         </form>
       {% else %}
         <div class="text-center">
-          <i class="bi bi-x-octagon" style="font-size: 2.2rem; color: var(--mf-danger);"></i>
+          <i aria-hidden="true" class="bi bi-x-octagon" style="font-size: 2.2rem; color: var(--mf-danger);"></i>
           <h1 class="h5 fw-bold mt-2 mb-2">Invitation invalide ou expirée</h1>
           <p class="small text-secondary mb-3">Ce lien a déjà été utilisé, a expiré (72 heures), ou le compte a été désactivé. Demandez une nouvelle invitation à l'administrateur.</p>
           <a href="{{ url_for('admin_login') }}" class="btn btn-outline-secondary btn-sm">Aller à la connexion</a>
@@ -42,4 +43,5 @@
     </div>
   </div>
 </div>
+</main>
 {% endblock %}

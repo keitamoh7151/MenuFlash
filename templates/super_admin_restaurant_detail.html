@@ -2,6 +2,7 @@
 {% block title %}{{ restaurant.name }} — Super-admin{% endblock %}
 {% block content %}
 {% include "_super_admin_navbar.html" %}
+<main id="contenu-principal" tabindex="-1">
 {% set r = restaurant %}
 {% set adm = sa_admin if sa_admin is defined else true %}
 <div class="container py-4" style="max-width: 1180px;">
@@ -20,7 +21,7 @@
         · {{ r.phone or 'pas de téléphone' }}
       </div>
     </div>
-    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('super_admin_clients') }}"><i class="bi bi-arrow-left me-1"></i>Tous les clients</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('super_admin_clients') }}"><i aria-hidden="true" class="bi bi-arrow-left me-1"></i>Tous les clients</a>
   </div>
 
   {% set rpf = (mf_restaurant_profiles or {}).get(r.id) %}
@@ -28,7 +29,7 @@
   {% if rpf or opf %}
     <div class="card mf-section-card mb-3"><div class="card-body d-flex flex-wrap gap-4 small">
       {% if opf and opf.full_name %}<div><div class="text-secondary">Gestionnaire</div><strong>{{ opf.full_name }}</strong></div>{% endif %}
-      {% if opf and opf.phone %}<div><div class="text-secondary">WhatsApp</div><a href="https://wa.me/{{ opf.phone|wa_number }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp me-1"></i>{{ opf.phone }}</a></div>{% endif %}
+      {% if opf and opf.phone %}<div><div class="text-secondary">WhatsApp</div><a href="https://wa.me/{{ opf.phone|wa_number }}" target="_blank" rel="noopener"><i aria-hidden="true" class="bi bi-whatsapp me-1"></i>{{ opf.phone }}</a></div>{% endif %}
       {% if rpf and (rpf.city or rpf.district) %}<div><div class="text-secondary">Lieu</div><strong>{{ [rpf.district, rpf.city]|select|join(', ') }}</strong></div>{% endif %}
       {% if rpf and rpf.address %}<div><div class="text-secondary">Adresse</div>{{ rpf.address }}</div>{% endif %}
       {% if rpf and rpf.cuisine %}<div><div class="text-secondary">Cuisine</div>{{ rpf.cuisine }}</div>{% endif %}
@@ -37,7 +38,7 @@
   {% endif %}
 
   {% if meta and meta.suspension_reason and not r.is_active %}
-    <div class="alert alert-warning small"><i class="bi bi-pause-circle-fill me-1"></i>
+    <div class="alert alert-warning small"><i aria-hidden="true" class="bi bi-pause-circle-fill me-1"></i>
       <strong>{{ 'Archivé' if meta.archived_at else 'Suspendu' }}</strong>
       {% if meta.suspended_at %}le {{ meta.suspended_at.strftime('%d/%m/%Y') }}{% endif %} — motif affiché au restaurateur : « {{ meta.suspension_reason }} »</div>
   {% endif %}
@@ -56,11 +57,11 @@
       <div class="card mf-section-card mb-3"><div class="card-body">
         <div class="d-flex justify-content-between align-items-center mb-3">
           <h2 class="mf-section-title fs-6 mb-0">Abonnement & paiements</h2>
-          {% if adm %}<button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#sa-payment-modal"><i class="bi bi-cash-coin me-1"></i>Enregistrer un paiement</button>{% endif %}
+          {% if adm %}<button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#sa-payment-modal"><i aria-hidden="true" class="bi bi-cash-coin me-1"></i>Enregistrer un paiement</button>{% endif %}
         </div>
         {% if payments %}
-          <div class="table-responsive"><table class="table table-sm align-middle mb-0">
-            <thead class="small text-secondary"><tr><th>Date</th><th>Montant</th><th>Méthode</th><th>Mois</th><th>Référence</th><th></th></tr></thead>
+          <div class="table-responsive"><table class="table table-sm align-middle mb-0"><caption class="visually-hidden">Paiements</caption>
+            <thead class="small text-secondary"><tr><th scope="col">Date</th><th scope="col">Montant</th><th scope="col">Méthode</th><th scope="col">Mois</th><th scope="col">Référence</th><th scope="col"></th></tr></thead>
             <tbody>
             {% for p in payments %}
               <tr class="small">
@@ -68,7 +69,7 @@
                 <td class="fw-bold">{{ p.amount|fcfa }} FCFA</td>
                 <td>{{ p.method }}</td><td>{{ p.months_added }}</td>
                 <td class="text-secondary">{{ p.reference or '—' }}</td>
-                <td class="text-end"><a class="btn btn-sm btn-outline-secondary border-0" href="{{ url_for('super_admin_payment_receipt', payment_id=p.id) }}" title="Reçu PDF"><i class="bi bi-file-earmark-pdf"></i></a></td>
+                <td class="text-end"><a class="btn btn-sm btn-outline-secondary border-0" href="{{ url_for('super_admin_payment_receipt', payment_id=p.id) }}" title="Reçu PDF"><i aria-hidden="true" class="bi bi-file-earmark-pdf"></i></a></td>
               </tr>
             {% endfor %}
             </tbody></table></div>
@@ -77,8 +78,8 @@
 
       <div class="card mf-section-card mb-3"><div class="card-body">
         <h2 class="mf-section-title fs-6 mb-3">Comptes</h2>
-        <table class="table table-sm align-middle mb-0">
-          <thead class="small text-secondary"><tr><th>Email</th><th>Rôle</th><th>Dernière connexion</th><th>État</th></tr></thead>
+        <table class="table table-sm align-middle mb-0"><caption class="visually-hidden">Comptes</caption>
+          <thead class="small text-secondary"><tr><th scope="col">Email</th><th scope="col">Rôle</th><th scope="col">Dernière connexion</th><th scope="col">État</th></tr></thead>
           <tbody>
           {% for u in users %}
             <tr class="small">
@@ -92,7 +93,7 @@
           </tbody>
         </table>
         {% if linked %}
-          <p class="small text-secondary mt-3 mb-0"><i class="bi bi-diagram-3 me-1"></i>Restaurants liés (même gestionnaire) :
+          <p class="small text-secondary mt-3 mb-0"><i aria-hidden="true" class="bi bi-diagram-3 me-1"></i>Restaurants liés (même gestionnaire) :
             {% for l in linked %}<a href="{{ url_for('super_admin_restaurant_detail', restaurant_id=l.id) }}">{{ l.name }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>
         {% endif %}
       </div></div>
@@ -101,7 +102,7 @@
         <h2 class="mf-section-title fs-6 mb-3">Notes internes <span class="small text-secondary fw-normal">(visibles uniquement par vous)</span></h2>
         <form method="post" action="{{ url_for('super_admin_add_note', restaurant_id=r.id) }}" class="mb-3">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <textarea name="body" class="form-control mb-2" rows="2" maxlength="1000" placeholder="Ex : a promis de payer le 15, préfère être appelé le matin…" required></textarea>
+          <textarea aria-label="Ex : a promis de payer le 15, préfère être appelé le matin…" name="body" class="form-control mb-2" rows="2" maxlength="1000" placeholder="Ex : a promis de payer le 15, préfère être appelé le matin…" required></textarea>
           <button class="btn btn-sm btn-primary" type="submit">Ajouter la note</button>
         </form>
         {% for n in notes %}
@@ -111,7 +112,7 @@
               <span class="small text-secondary">{{ n.created_at.strftime('%d/%m/%Y %H:%M') }} · {{ n.author_email }}</span>
               <form method="post" action="{{ url_for('super_admin_delete_note', note_id=n.id) }}" class="mf-confirm" data-confirm-message="Supprimer cette note ?">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="btn btn-sm btn-link text-danger p-0" type="submit"><i class="bi bi-trash3"></i></button>
+                <button aria-label="Supprimer cette note" class="btn btn-sm btn-link text-danger p-0" type="submit"><i aria-hidden="true" class="bi bi-trash3"></i></button>
               </form>
             </div>
           </div>
@@ -139,7 +140,7 @@
         <form method="post" action="{{ act }}" class="d-flex gap-2 mb-2">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="add_days">
           <input type="number" name="days" class="form-control form-control-sm" min="1" max="365" value="7" aria-label="Jours">
-          <button class="btn btn-sm btn-outline-secondary text-nowrap" type="submit"><i class="bi bi-gift me-1"></i>Offrir des jours</button>
+          <button class="btn btn-sm btn-outline-secondary text-nowrap" type="submit"><i aria-hidden="true" class="bi bi-gift me-1"></i>Offrir des jours</button>
         </form>
 
         <form method="post" action="{{ act }}" class="d-flex gap-2 mb-3">
@@ -159,7 +160,7 @@
             ('force_logout', 'box-arrow-right', 'Forcer la déconnexion', 'Fermer toutes les sessions ouvertes de ce restaurant ?')] %}
             <form method="post" action="{{ act }}" class="mf-confirm" data-confirm-message="{{ msg }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="{{ action }}">
-              <button class="btn btn-sm btn-outline-secondary w-100 text-start" type="submit"><i class="bi bi-{{ icon }} me-2"></i>{{ label }}</button>
+              <button class="btn btn-sm btn-outline-secondary w-100 text-start" type="submit"><i aria-hidden="true" class="bi bi-{{ icon }} me-2"></i>{{ label }}</button>
             </form>
           {% endfor %}
         </div>
@@ -169,7 +170,7 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="transfer">
           <label class="form-label small">Transférer la propriété à un nouvel email</label>
           <div class="d-flex gap-2">
-            <input type="email" name="new_email" class="form-control form-control-sm" maxlength="120" required autocomplete="off">
+            <input aria-label="Nouvel email du propriétaire" type="email" name="new_email" class="form-control form-control-sm" maxlength="120" required autocomplete="off">
             <button class="btn btn-sm btn-outline-secondary" type="submit">Transférer</button>
           </div>
         </form>
@@ -179,17 +180,17 @@
           <form method="post" action="{{ act }}" class="mb-2 mf-confirm" data-confirm-message="Suspendre ce restaurant ? Son menu et son tableau de bord seront bloqués.">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="suspend">
             <label class="form-label small">Suspendre (motif visible par le restaurateur)</label>
-            <input type="text" name="reason" class="form-control form-control-sm mb-2" maxlength="300" placeholder="Ex : abonnement impayé depuis le 1er novembre" required>
+            <input aria-label="Ex : abonnement impayé depuis le 1er novembre" type="text" name="reason" class="form-control form-control-sm mb-2" maxlength="300" placeholder="Ex : abonnement impayé depuis le 1er novembre" required>
             <div class="form-check small mb-2"><input class="form-check-input" type="checkbox" name="notify" value="1" id="sa-notify-suspend" checked>
               <label class="form-check-label" for="sa-notify-suspend">Prévenir le gestionnaire par email</label></div>
-            <button class="btn btn-sm btn-outline-danger w-100" type="submit"><i class="bi bi-pause-circle me-1"></i>Suspendre</button>
+            <button class="btn btn-sm btn-outline-danger w-100" type="submit"><i aria-hidden="true" class="bi bi-pause-circle me-1"></i>Suspendre</button>
           </form>
         {% else %}
           <form method="post" action="{{ act }}" class="mb-2">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="reactivate">
             <div class="form-check small mb-2"><input class="form-check-input" type="checkbox" name="notify" value="1" id="sa-notify-reactivate" checked>
               <label class="form-check-label" for="sa-notify-reactivate">Prévenir le gestionnaire par email</label></div>
-            <button class="btn btn-sm btn-success w-100" type="submit"><i class="bi bi-play-circle me-1"></i>Réactiver</button>
+            <button class="btn btn-sm btn-success w-100" type="submit"><i aria-hidden="true" class="bi bi-play-circle me-1"></i>Réactiver</button>
           </form>
         {% endif %}
         {% endif %}
@@ -212,7 +213,7 @@
           ('orders', ctl and ctl.orders_blocked, 'Commandes en ligne', "Le menu reste visible en consultation, mais aucune commande n'est acceptée.", 'Bloquer les commandes', 'Débloquer les commandes', 'cart-x')] %}
           <div class="border rounded p-2 mb-2">
             <div class="d-flex justify-content-between align-items-center gap-2">
-              <strong class="small"><i class="bi bi-{{ icon }} me-1"></i>{{ title }}</strong>
+              <strong class="small"><i aria-hidden="true" class="bi bi-{{ icon }} me-1"></i>{{ title }}</strong>
               {% if key == 'read_only' %}
                 <span class="badge {{ 'mf-sa-badge-warning' if on else 'mf-sa-badge-ok' }}">{{ 'Lecture seule' if on else 'Modifications permises' }}</span>
               {% else %}
@@ -226,7 +227,7 @@
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="action" value="{{ act_off if on else act_on }}">
               {% if not on %}
-                <input type="text" name="reason" class="form-control form-control-sm mb-2" maxlength="300" required placeholder="Motif (visible par le restaurateur)">
+                <input aria-label="Motif (visible par le restaurateur)" type="text" name="reason" class="form-control form-control-sm mb-2" maxlength="300" required placeholder="Motif (visible par le restaurateur)">
               {% endif %}
               <div class="form-check small mb-2"><input class="form-check-input" type="checkbox" name="notify" value="1" id="sa-n-{{ key }}" checked>
                 <label class="form-check-label" for="sa-n-{{ key }}">Prévenir le gestionnaire par email</label></div>
@@ -238,19 +239,19 @@
 
       <div class="card mf-section-card border-danger-subtle"><div class="card-body">
         <h2 class="mf-section-title fs-6 mb-3 text-danger">Fermeture du compte</h2>
-        <a class="btn btn-sm btn-outline-secondary w-100 mb-2" href="{{ url_for('super_admin_restaurant_export', restaurant_id=r.id) }}"><i class="bi bi-download me-1"></i>Exporter toutes ses données (JSON)</a>
+        <a class="btn btn-sm btn-outline-secondary w-100 mb-2" href="{{ url_for('super_admin_restaurant_export', restaurant_id=r.id) }}"><i aria-hidden="true" class="bi bi-download me-1"></i>Exporter toutes ses données (JSON)</a>
         {% if not (meta and meta.archived_at) %}
           <form method="post" action="{{ act }}" class="mf-confirm" data-confirm-message="Archiver ce restaurant ? Il sera bloqué et masqué de la liste.">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="archive">
-            <button class="btn btn-sm btn-outline-danger w-100" type="submit"><i class="bi bi-archive me-1"></i>Archiver</button>
+            <button class="btn btn-sm btn-outline-danger w-100" type="submit"><i aria-hidden="true" class="bi bi-archive me-1"></i>Archiver</button>
           </form>
           <p class="small text-secondary mt-2 mb-0">La suppression définitive n'est possible qu'après archivage.</p>
         {% else %}
           <form method="post" action="{{ url_for('super_admin_restaurant_delete', restaurant_id=r.id) }}" class="mf-confirm" data-confirm-message="Suppression DÉFINITIVE de toutes les données. Continuer ?">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <label class="form-label small">Tapez <code>{{ r.slug }}</code> pour confirmer</label>
-            <input type="text" name="confirm_slug" class="form-control form-control-sm mb-2" autocomplete="off" required>
-            <button class="btn btn-sm btn-danger w-100" type="submit"><i class="bi bi-trash3 me-1"></i>Supprimer définitivement</button>
+            <input aria-label="Identifiant du restaurant, pour confirmer" type="text" name="confirm_slug" class="form-control form-control-sm mb-2" autocomplete="off" required>
+            <button class="btn btn-sm btn-danger w-100" type="submit"><i aria-hidden="true" class="bi bi-trash3 me-1"></i>Supprimer définitivement</button>
           </form>
         {% endif %}
       </div></div>
@@ -259,35 +260,35 @@
   </div>
 </div>
 
-<div class="modal fade" id="sa-payment-modal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="sa-payment-modal" tabindex="-1" aria-hidden="true" aria-labelledby="sa-payment-modal-title">
   <div class="modal-dialog modal-dialog-centered">
     <form method="post" action="{{ url_for('super_admin_record_payment', restaurant_id=r.id) }}" class="modal-content" id="sa-payment-form"
           data-price-basic="{{ price_basic }}" data-price-pro="{{ price_pro }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="modal-header border-0"><h5 class="modal-title">Paiement — {{ r.name }}</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-header border-0"><h5 class="modal-title" id="sa-payment-modal-title">Paiement — {{ r.name }}</h5>
+        <button aria-label="Fermer" type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
       <div class="modal-body"><div class="row g-2">
         <div class="col-6"><label class="form-label small">Offre</label>
-          <select name="plan" class="form-select" data-sa-calc>
+          <select aria-label="Offre" name="plan" class="form-select" data-sa-calc>
             <option value="basic" {{ 'selected' if r.subscription_plan != 'pro' }}>Basic ({{ price_basic|fcfa }}/mois)</option>
             <option value="pro" {{ 'selected' if r.subscription_plan == 'pro' }}>Pro ({{ price_pro|fcfa }}/mois)</option>
           </select></div>
         <div class="col-6"><label class="form-label small">Durée</label>
-          <select name="months" class="form-select" data-sa-calc>
+          <select aria-label="Durée" name="months" class="form-select" data-sa-calc>
             <option value="1">1 mois</option><option value="3">3 mois</option><option value="6">6 mois</option><option value="12">12 mois</option>
           </select></div>
         <div class="col-6"><label class="form-label small">Code promo</label>
-          <select name="promo_code" class="form-select" data-sa-calc>
+          <select aria-label="Code promo" name="promo_code" class="form-select" data-sa-calc>
             <option value="" data-pct="0">Aucun</option>
             {% for p in promos %}<option value="{{ p.code }}" data-pct="{{ p.percent_off }}">{{ p.code }} (-{{ p.percent_off }} %)</option>{% endfor %}
           </select></div>
         <div class="col-6"><label class="form-label small">Méthode</label>
-          <select name="method" class="form-select"><option>Wave</option><option>Orange Money</option><option>Moov Money</option><option>Espèces</option><option>Virement</option></select></div>
+          <select aria-label="Méthode de paiement" name="method" class="form-select"><option>Wave</option><option>Orange Money</option><option>Moov Money</option><option>Espèces</option><option>Virement</option></select></div>
         <div class="col-12"><label class="form-label small">Montant reçu (FCFA)</label>
-          <input type="number" name="amount" id="sa-amount" class="form-control" min="0" max="100000000" step="1" placeholder="Calculé automatiquement si vide">
+          <input aria-label="Calculé automatiquement si vide" type="number" name="amount" id="sa-amount" class="form-control" min="0" max="100000000" step="1" placeholder="Calculé automatiquement si vide">
           <div class="form-text" id="sa-amount-hint"></div></div>
         <div class="col-12"><label class="form-label small">Référence de la transaction</label>
-          <input type="text" name="reference" class="form-control" maxlength="60" placeholder="ID Mobile Money"></div>
+          <input aria-label="ID Mobile Money" type="text" name="reference" class="form-control" maxlength="60" placeholder="ID Mobile Money"></div>
       </div></div>
       <div class="modal-footer border-0">
         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
@@ -296,6 +297,7 @@
     </form>
   </div>
 </div>
+</main>
 {% endblock %}
 {% block extra_scripts %}
 <script nonce="{{ csp_nonce() }}">

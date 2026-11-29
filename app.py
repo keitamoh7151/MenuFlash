@@ -251,6 +251,8 @@ limiter.exempt(app.view_functions["static"])
 
 import csp_policy                                  # audit MF-06 : CSP avec jeton par page
 csp_policy.init(app, csrf=csrf, limiter=limiter)
+import asset_version                                # FE-17 : version automatique des fichiers statiques
+asset_version.init(app)
 from security_forms import init_form_security
 init_form_security(app, limiter)
 

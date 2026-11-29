@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Activer la double authentification — MenuFlash{% endblock %}
 {% block content %}
+<main id="contenu-principal" tabindex="-1">
 <div class="mf-auth-bg">
   <div class="card mf-auth-card p-2" style="max-width: 460px;">
     <div class="card-body p-4">
       <div class="text-center mb-3">
-        <i class="bi bi-shield-lock-fill" style="font-size: 1.8rem; color: var(--mf-accent);"></i>
+        <i aria-hidden="true" class="bi bi-shield-lock-fill" style="font-size: 1.8rem; color: var(--mf-accent);"></i>
         <h1 class="h5 fw-bold mt-2 mb-1">{{ 'Changer de téléphone' if reconfigure else 'Activer la double authentification' }}</h1>
         <p class="text-secondary small mb-0">
           {% if reconfigure %}Scannez ce nouveau QR code avec le nouveau téléphone. L'ancien reste valable tant que vous n'avez pas confirmé.
@@ -35,4 +36,5 @@
     </div>
   </div>
 </div>
+</main>
 {% endblock %}

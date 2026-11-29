@@ -2,6 +2,8 @@
 {% block title %}Clients — Super-admin{% endblock %}
 {% block content %}
 {% include "_super_admin_navbar.html" %}
+<main id="contenu-principal" tabindex="-1">
+<h1 class="visually-hidden">{{ self.title() }}</h1>
 <div class="container py-4" style="max-width: 1180px;">
 
   <div class="card mf-section-card mb-3"><div class="card-body">
@@ -35,8 +37,8 @@
         </select>
       </div>
       <div class="col-6 col-md-2 d-flex gap-2">
-        <button class="btn btn-primary flex-grow-1" type="submit"><i class="bi bi-search"></i></button>
-        <a class="btn btn-outline-secondary" href="{{ url_for('super_admin_clients_export') }}" title="Exporter (Excel)"><i class="bi bi-download"></i></a>
+        <button aria-label="Rechercher" class="btn btn-primary flex-grow-1" type="submit"><i aria-hidden="true" class="bi bi-search"></i></button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('super_admin_clients_export') }}" title="Exporter (Excel)"><i aria-hidden="true" class="bi bi-download"></i></a>
       </div>
     </form>
   </div></div>
@@ -45,7 +47,7 @@
     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
       <h2 class="mf-section-title fs-6 mb-0">{{ rows|length }} client(s)</h2>
       <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#sa-create">
-        <i class="bi bi-plus-lg me-1"></i>Créer un client manuellement</button>
+        <i aria-hidden="true" class="bi bi-plus-lg me-1"></i>Créer un client manuellement</button>
     </div>
 
     <div class="collapse mb-3" id="sa-create">
@@ -99,9 +101,9 @@
       </div>
     </div>
     <div class="table-responsive">
-      <table class="table align-middle mb-0">
+      <table class="table align-middle mb-0"><caption class="visually-hidden">Liste des clients</caption>
         <thead class="small text-secondary text-uppercase">
-          <tr><th style="width: 34px;"><input class="form-check-input" type="checkbox" id="sa-bulk-all" aria-label="Tout sélectionner"></th><th>Restaurant</th><th>Gestionnaire</th><th>Offre</th><th>Statut</th><th>Expire le</th><th>Dernière connexion</th>{% if mf_sa_health is defined %}<th>Dernière commande</th><th>Santé</th>{% endif %}</tr>
+          <tr><th scope="col" style="width: 34px;"><input class="form-check-input" type="checkbox" id="sa-bulk-all" aria-label="Tout sélectionner"></th><th scope="col">Restaurant</th><th scope="col">Gestionnaire</th><th scope="col">Offre</th><th scope="col">Statut</th><th scope="col">Expire le</th><th scope="col">Dernière connexion</th>{% if mf_sa_health is defined %}<th scope="col">Dernière commande</th><th scope="col">Santé</th>{% endif %}</tr>
         </thead>
         <tbody>
           {% for row in rows %}{% set r = row.r %}
@@ -115,7 +117,7 @@
               {% set opf = (mf_user_profiles or {}).get(row.owner.id) if row.owner else None %}
               <td class="small">{% if opf and opf.full_name %}<div class="fw-semibold">{{ opf.full_name }}</div>{% endif %}
                 {{ row.owner.email if row.owner else '—' }}
-                {% if opf and opf.phone %}<div><a href="https://wa.me/{{ opf.phone|wa_number }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> {{ opf.phone }}</a></div>{% endif %}</td>
+                {% if opf and opf.phone %}<div><a href="https://wa.me/{{ opf.phone|wa_number }}" target="_blank" rel="noopener"><i aria-hidden="true" class="bi bi-whatsapp"></i> {{ opf.phone }}</a></div>{% endif %}</td>
               <td class="small">{{ plan_labels.get(r.subscription_plan, r.subscription_plan) }}</td>
               {% set rctl = (mf_sa_controls or {}).get(r.id) %}
               <td><span class="badge {{ status_labels[row.status][1] }}">{{ status_labels[row.status][0] }}</span>
@@ -177,6 +179,7 @@
   refresh();
 })();
 </script>
+</main>
 {% endblock %}
 
 

@@ -3,6 +3,8 @@
 {% macro size(b) %}{% if b is none %}—{% elif b < 1048576 %}{{ '%.0f' % (b / 1024) }} Ko{% else %}{{ '%.1f' % (b / 1048576) }} Mo{% endif %}{% endmacro %}
 {% block content %}
 {% include "_super_admin_navbar.html" %}
+<main id="contenu-principal" tabindex="-1">
+<h1 class="visually-hidden">{{ self.title() }}</h1>
 <div class="container py-4" style="max-width: 1180px;">
   <div class="row g-3 mb-3">
     {% for label, value in counts.items() %}
@@ -47,9 +49,10 @@
             <div class="small mt-1">{{ e.message }}</div>
             <pre class="small mt-2 mb-0">{{ e.trace }}</pre>
           </details>
-        {% else %}<p class="small text-secondary mb-0"><i class="bi bi-check-circle-fill text-success me-1"></i>Aucune erreur enregistrée.</p>{% endfor %}
+        {% else %}<p class="small text-secondary mb-0"><i aria-hidden="true" class="bi bi-check-circle-fill text-success me-1"></i>Aucune erreur enregistrée.</p>{% endfor %}
       </div></div>
     </div>
   </div>
 </div>
+</main>
 {% endblock %}
