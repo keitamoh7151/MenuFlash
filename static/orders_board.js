@@ -175,6 +175,22 @@
     document.addEventListener("visibilitychange", function () { if (!document.hidden) requestWake(); });
     try { if (localStorage.getItem("mf_kitchen_mode") === "1") setKitchen(true); } catch (e) {}
 
+    // Thème sombre du mode cuisine : activé par défaut, réglage propre à cet appareil.
+    // La classe « ob-dark » n'a d'effet visuel qu'avec « ob-kitchen » (voir orders_board.css).
+    var themeBtn = document.getElementById("ob-theme");
+    function applyDark(on) {
+      document.body.classList.toggle("ob-dark", on);
+      if (themeBtn) themeBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    var darkPref = true;
+    try { darkPref = localStorage.getItem("mf_kitchen_dark") !== "0"; } catch (e) {}
+    applyDark(darkPref);
+    if (themeBtn) themeBtn.addEventListener("click", function () {
+      var on = !document.body.classList.contains("ob-dark");
+      applyDark(on);
+      try { localStorage.setItem("mf_kitchen_dark", on ? "1" : "0"); } catch (e) {}
+    });
+
     /* ======================= Onglets (téléphone) ======================= */
     document.querySelectorAll("[data-ob-col]").forEach(function (tab) {
       tab.addEventListener("click", function () {
@@ -364,7 +380,7 @@
       o.items.forEach(function (it) {
         var li = el("li");
         li.appendChild(el("b", "ob-qty", it.quantity + "×"));
-        li.appendChild(document.createTextNode(" " + it.name));
+        li.appendChild(el("span", "ob-item-name", it.name));
         ul.appendChild(li);
       });
       c.appendChild(ul);

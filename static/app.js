@@ -376,12 +376,29 @@
       return { count: count, total: total, lines: lines, ids: ids };
     }
 
+    var lastCartCount = 0;
+
+    function bump(el) {
+      if (!el) return;
+      el.classList.remove("mf-bump");
+      void el.offsetWidth;            // relance l'animation même si la classe était déjà là
+      el.classList.add("mf-bump");
+    }
+
     function updateCartUI() {
       var cart = readCart();
       if (countEl) countEl.textContent = cart.count + " " + cartArticleLabel(cart.count);
       if (totalEl) totalEl.textContent = formatNumber(cart.total) + " " + currency;
       if (submitBtn) submitBtn.disabled = cart.count === 0;
       if (cartBar) cartBar.classList.toggle("is-visible", cart.count > 0);
+      // Un plat à 0 n'affiche qu'un bouton « Ajouter » ; dès le premier ajout, le groupe − 1 + apparaît.
+      form.querySelectorAll(".mf-qty-group").forEach(function (group) {
+        var qty = parseInt(group.querySelector(".mf-qty-value").textContent, 10) || 0;
+        group.classList.toggle("mf-has-qty", qty > 0);
+      });
+      // Retour visuel à chaque ajout : le total de la barre panier « rebondit ».
+      if (cart.count > lastCartCount && lastCartCount > 0) bump(totalEl);
+      lastCartCount = cart.count;
       return cart;
     }
 
@@ -422,6 +439,8 @@
         void valueEl.offsetWidth;
         valueEl.classList.add("mf-pop");
         updateCartUI();
+        // Le bouton « − » disparaît à 0 : on garde le focus clavier sur « Ajouter ».
+        if (q === 0 && document.activeElement === minusBtn) plusBtn.focus();
 
         if (previous === 0 && q > 0 && !isNaN(itemId) && !nudgedItemIds.has(itemId)) {
           var cart = readCart();
@@ -885,21 +904,34 @@
     var cancelUrl = root.dataset.cancelUrl;
     var stepOrder = ["nouvelle", "en_preparation", "prete", "servie"];
     var badge = document.getElementById("status-badge");
-    var progressBar = document.getElementById("status-progress-bar");
-    var stepLabels = document.querySelectorAll(".mf-step-labels span");
+    var steps = document.querySelectorAll("#status-steps .mf-step");
+    var readyBanner = document.getElementById("ready-banner");
+    var liveRegion = document.getElementById("status-live");
     var cancelBtn = document.getElementById("cancel-order-btn");
 
-    function applyStatus(status, label) {
+    function applyStatus(status, label, changed) {
       var translated = (window.MFTranslate && window.MFTranslate("status_" + status)) || label;
       badge.textContent = translated;
       badge.setAttribute("data-i18n", "status_" + status);
       badge.className = "mf-status-badge badge mf-status-" + status;
+      // Étapes : celles déjà franchies sont « faites », l'étape en cours est mise en avant.
+      // « Servie » est la dernière : toutes les étapes sont alors faites.
       var idx = stepOrder.indexOf(status);
-      var pct = idx >= 0 ? ((idx + 1) / stepOrder.length) * 100 : 100;
-      if (progressBar) progressBar.style.width = pct + "%";
-      stepLabels.forEach(function (el, i) {
-        el.classList.toggle("active", i <= idx);
+      var finished = idx === stepOrder.length - 1;
+      steps.forEach(function (el, i) {
+        var current = i === idx && !finished;
+        el.classList.toggle("is-done", i < idx || (finished && i <= idx));
+        el.classList.toggle("is-current", current);
+        if (current) el.setAttribute("aria-current", "step"); else el.removeAttribute("aria-current");
       });
+      if (readyBanner) readyBanner.classList.toggle("d-none", status !== "prete");
+      if (changed) {
+        if (liveRegion) liveRegion.textContent = translated;
+        if (status === "prete") {
+          if (readyBanner) readyBanner.scrollIntoView({ behavior: "smooth", block: "center" });
+          if (navigator.vibrate) { try { navigator.vibrate([120, 60, 120]); } catch (e) {} }
+        }
+      }
     }
 
     if (cancelBtn && cancelUrl && requestCancelConfirmation) {
@@ -936,7 +968,7 @@
       fetch(pollUrl).then(function (r) { return r.json(); }).then(function (data) {
         if (data.status !== currentStatus) {
           currentStatus = data.status;
-          applyStatus(data.status, data.status_label);
+          applyStatus(data.status, data.status_label, true);
           badge.classList.add("mf-pulse");
           if (currentStatus === "servie" || currentStatus === "en_preparation") {
             setTimeout(function () { window.location.reload(); }, 1200);

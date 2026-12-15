@@ -88,7 +88,9 @@
           i.loading = "lazy";
           media.appendChild(i);
         } else {
-          media.appendChild(el("i", "bi bi-egg-fried"));
+          var initial = el("span", "mf-pop-initial", nameText.trim().charAt(0).toUpperCase());
+          initial.setAttribute("aria-hidden", "true");
+          media.appendChild(initial);
         }
         var qty = el("span", "mf-pop-qty d-none");
         media.appendChild(qty);

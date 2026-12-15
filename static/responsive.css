@@ -175,8 +175,6 @@ input[type="file"].form-control { overflow: hidden; text-overflow: ellipsis; }
   .mf-cart-bar .container > div { min-width: 0; }
   .mf-cart-bar .btn { white-space: nowrap; flex-shrink: 0; padding-left: .8rem !important; padding-right: .8rem !important; }
   .mf-myorders-fab { max-width: 46vw; }
-  .mf-step-labels { font-size: .66rem; gap: .25rem; }
-  .mf-step-labels span { text-align: center; flex: 1 1 0; }
   .mf-upsell-item { gap: .5rem; }
   .mf-upsell-add-btn { white-space: nowrap; }
 }

@@ -155,9 +155,6 @@ body.mf-client .mf-myorder-card { border: 1px solid var(--mali-line); border-rad
 /* ---------- Suivi de commande ---------- */
 body.mf-client .mf-order-card { border: 1px solid var(--mali-line); border-radius: 22px; box-shadow: 0 8px 28px rgba(43,30,21,.1); background: #fff; }
 body.mf-client .mf-status-badge { border-radius: 999px; }
-body.mf-client .mf-progress { height: 12px; background: #EADFC6; }
-body.mf-client .mf-progress .progress-bar { background: var(--mf-accent); border-radius: 999px; }
-body.mf-client .mf-step-labels span.active { color: var(--mf-accent-text); }
 body.mf-client .mf-ref-box { background: #F6EEDD; border-radius: 16px; }
 body.mf-client .mf-ref-badge { background: var(--mf-accent-light); color: var(--mf-accent-text); }
 body.mf-client .mf-ref-code strong { border-color: var(--mf-accent); border-radius: 10px; }
@@ -193,4 +190,148 @@ body.mf-client .mf-auth-card img[alt] { box-shadow: 0 0 0 3px var(--mali-cream),
 body.mf-client .mf-item-price,
 body.mf-client .mf-pop-price {
   color: var(--mf-accent-text);
+}
+
+/* ==========================================================================
+   Plats : cartes photo, initiale bogolan, bouton « Ajouter », retour du panier
+   ========================================================================== */
+
+/* ---------- Plat avec photo : image pleine largeur en haut de la carte ---------- */
+body.mf-client .mf-item-card { border-radius: var(--mf-radius); overflow: hidden; }
+body.mf-client .mf-item-card .mf-item-cover {
+  display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; max-height: 220px;
+  object-fit: cover; border-radius: 0; background: var(--mf-accent-light);
+}
+body.mf-client .mf-item-card--photo .card-body { padding-top: .85rem; }
+/* image | texte | bouton toujours sur une ligne : le texte prend la place restante et revient à la ligne lui-même */
+body.mf-client .mf-item-info { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+body.mf-client .mf-item-noimg { flex-shrink: 0; }
+body.mf-client .mf-item-card--photo h3 { font-size: 1.08rem; }
+
+/* ---------- Plat sans photo : initiale sur le motif bogolan de l'en-tête ---------- */
+body.mf-client .mf-item-noimg,
+body.mf-client .mf-pop-initial {
+  background-color: var(--mali-umber);
+  background-image: linear-gradient(rgba(43,30,21,.74), rgba(43,30,21,.74)), var(--mali-bogolan);
+  background-size: auto, 60px 60px;
+  border-bottom: 3px solid var(--mf-accent);
+  color: var(--mali-cream);
+  font-family: var(--mali-display); font-weight: 800; line-height: 1;
+}
+body.mf-client .mf-item-noimg { font-size: 2rem; border-radius: var(--mf-radius-sm); }
+body.mf-client .mf-pop-initial {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 2.2rem;
+}
+
+/* ---------- Prix : la deuxième information que le client cherche ---------- */
+body.mf-client .mf-item-price { font-size: 1.02rem; font-weight: 800; letter-spacing: -.01em; }
+
+/* ---------- Quantités : cibles tactiles de 44 px ---------- */
+body.mf-client .mf-qty-group { gap: .35rem !important; flex-shrink: 0; }
+body.mf-client .mf-qty-group .btn { width: 44px; height: 44px; font-size: 1.2rem; line-height: 1; }
+body.mf-client .mf-qty-group .mf-qty-plus .bi { font-size: 1.05rem; }
+body.mf-client .mf-qty-group .mf-qty-value { min-width: 1.6em; font-size: 1.05rem; }
+
+/* Rien de commandé : un seul bouton « + Ajouter » ; le groupe − 1 + apparaît après le premier ajout (app.js). */
+body.mf-client .mf-qty-group:not(.mf-has-qty) .mf-qty-minus,
+body.mf-client .mf-qty-group:not(.mf-has-qty) .mf-qty-value { display: none; }
+body.mf-client .mf-qty-group:not(.mf-has-qty) .mf-qty-plus {
+  width: auto; padding: 0 1.1rem; gap: .4rem; border-radius: 999px; font-size: .95rem; font-weight: 700;
+}
+body.mf-client .mf-qty-group.mf-has-qty .mf-qty-plus-label {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+@media (max-width: 575.98px) {
+  /* téléphone, plat sans photo : « + » rond pour laisser la place au texte ; le mot « Ajouter » reste lu
+     par les lecteurs d'écran. Les cartes photo gardent le bouton « + Ajouter ». */
+  body.mf-client .mf-item-card:not(.mf-item-card--photo) .mf-qty-group:not(.mf-has-qty) .mf-qty-plus { width: 44px; padding: 0; border-radius: 50%; }
+  body.mf-client .mf-item-card:not(.mf-item-card--photo) .mf-qty-group:not(.mf-has-qty) .mf-qty-plus-label {
+    position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+}
+@media (max-width: 359.98px) {
+  /* très petits téléphones : « + » rond partout */
+  body.mf-client .mf-qty-group:not(.mf-has-qty) .mf-qty-plus { width: 44px; padding: 0; border-radius: 50%; }
+  body.mf-client .mf-qty-group:not(.mf-has-qty) .mf-qty-plus-label {
+    position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+}
+
+/* ---------- Barre panier : le total « rebondit » à chaque ajout ---------- */
+@keyframes mf-bump {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+body.mf-client .mf-cart-total { display: inline-block; transform-origin: left center; }
+body.mf-client .mf-cart-total.mf-bump { animation: mf-bump .32s cubic-bezier(.3, 1.5, .5, 1); }
+
+
+/* ==========================================================================
+   Suivi de commande : étapes illustrées et annonce « prête »
+   ========================================================================== */
+body.mf-client .mf-steps {
+  list-style: none; margin: 1rem 0 .25rem; padding: 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+body.mf-client .mf-step { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+/* trait qui relie une étape à la précédente */
+body.mf-client .mf-step::before {
+  content: ""; position: absolute; top: 21px; left: -50%; right: 50%; height: 3px; border-radius: 3px;
+  background: #EADFC6; transition: background-color .4s ease;
+}
+body.mf-client .mf-step:first-child::before { display: none; }
+body.mf-client .mf-step.is-done::before,
+body.mf-client .mf-step.is-current::before { background: var(--mf-accent); }
+
+body.mf-client .mf-step-dot {
+  position: relative; z-index: 1; width: 44px; height: 44px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 1.15rem;
+  background: #fff; border: 2px solid #E2D3B8; color: var(--mali-soft);
+  transition: background-color .4s ease, border-color .4s ease, color .4s ease;
+}
+body.mf-client .mf-step.is-done .mf-step-dot { background: var(--mf-accent-light); border-color: var(--mf-accent); color: var(--mf-accent-text); }
+body.mf-client .mf-step.is-current .mf-step-dot {
+  background: var(--mf-accent); border-color: var(--mf-accent); color: var(--mf-on-accent);
+  animation: mf-step-glow 1.8s ease-in-out infinite;
+}
+@keyframes mf-step-glow {
+  0%, 100% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--mf-accent) 24%, transparent); }
+  50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--mf-accent) 6%, transparent); }
+}
+body.mf-client .mf-step-label { font-size: .74rem; font-weight: 600; line-height: 1.2; color: var(--mali-soft); }
+body.mf-client .mf-step.is-done .mf-step-label { color: var(--mali-umber); }
+body.mf-client .mf-step.is-current .mf-step-label { color: var(--mf-accent-text); font-weight: 800; }
+
+/* ---------- Annonce « Votre commande est prête ! » ---------- */
+body.mf-client .mf-ready {
+  display: flex; align-items: center; gap: 14px; margin: 0 0 1.1rem; padding: 14px 16px;
+  border-radius: var(--mf-radius); background: var(--mf-accent); color: var(--mf-on-accent);
+  box-shadow: 0 12px 26px color-mix(in srgb, var(--mf-accent) 32%, transparent);
+  animation: mf-ready-in .45s cubic-bezier(.2, 1.3, .4, 1) both;
+}
+body.mf-client .mf-ready-icon {
+  flex: 0 0 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: 1.6rem; background: color-mix(in srgb, var(--mf-on-accent) 18%, transparent);
+}
+body.mf-client .mf-ready-icon i { animation: mf-pop .5s .25s ease both; }
+body.mf-client .mf-ready-title { display: block; font-family: var(--mali-display); font-size: 1.2rem; font-weight: 800; line-height: 1.15; }
+body.mf-client .mf-ready-text { font-size: .92rem; margin-top: 2px; }
+body.mf-client .mf-ready-code { margin-top: 6px; font-size: .88rem; font-weight: 600; }
+body.mf-client .mf-ready-code strong {
+  display: inline-block; margin-left: 4px; padding: 0 8px; border-radius: 8px;
+  font-family: ui-monospace, "Courier New", monospace; font-size: 1.35rem; letter-spacing: .14em;
+  background: var(--mali-paper); color: var(--mali-umber);
+}
+@keyframes mf-ready-in {
+  from { opacity: 0; transform: translateY(6px) scale(.94); }
+  to { opacity: 1; transform: none; }
+}
+@media (max-width: 359.98px) {
+  body.mf-client .mf-step-dot { width: 38px; height: 38px; font-size: 1rem; }
+  body.mf-client .mf-step::before { top: 18px; }
+  body.mf-client .mf-step-label { font-size: .68rem; }
 }

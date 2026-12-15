@@ -19,8 +19,22 @@ body.mf-mali {
   --mali-millet: #2F6B45;
   --mali-line: #E6D9C2;
   --mali-soft: #6F604F;
-  --mali-display: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
-  --mali-body: "Instrument Sans", "Inter", system-ui, sans-serif;
+  --mali-indigo: #2E3B6E;         /* indigo des teintures maliennes : « nouvelle commande » en cuisine */
+  --mali-indigo-light: #E4E7F2;
+  --mali-wine: #7A2436;           /* bordeaux : commandes à emporter */
+  --mali-wine-light: #F6EEF0;
+  --mali-wine-ink: #591A27;
+  --mali-note-bg: #FFF3C4;        /* notes du client pour la cuisine */
+  --mali-note-line: #F1D978;
+  --mali-note-ink: #6B4E00;
+  --mali-ochre-ink: #8A5300;      /* texte ocre lisible sur fond clair */
+
+  /* trois rayons seulement : petit élément, carte, fenêtre */
+  --mf-radius-sm: 10px;
+  --mf-radius: 16px;
+  --mf-radius-lg: 24px;
+  --mali-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --mali-body: "Instrument Sans", system-ui, sans-serif;
   --mali-bogolan: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23F3E7CF' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M0 18 L10 8 L20 18 L30 8 L40 18 L50 8 L60 18 L70 8 L80 18 L90 8 L100 18 L110 8 L120 18'/%3E%3Cpath d='M60 46 L82 70 L60 94 L38 70 Z'/%3E%3Cpath d='M60 58 L71 70 L60 82 L49 70 Z'/%3E%3Cpath d='M12 58 V82 M0 70 H24 M108 58 V82 M96 70 H120'/%3E%3Cpath d='M0 108 H120' stroke-dasharray='6 8'/%3E%3C/g%3E%3Cg fill='%23F3E7CF'%3E%3Ccircle cx='15' cy='33' r='2.6'/%3E%3Ccircle cx='35' cy='33' r='2.6'/%3E%3Ccircle cx='55' cy='33' r='2.6'/%3E%3Ccircle cx='75' cy='33' r='2.6'/%3E%3Ccircle cx='95' cy='33' r='2.6'/%3E%3Ccircle cx='115' cy='33' r='2.6'/%3E%3Ccircle cx='60' cy='70' r='3.2'/%3E%3C/g%3E%3C/svg%3E");
 
   /* variables de l'application */

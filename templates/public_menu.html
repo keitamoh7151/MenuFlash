@@ -108,16 +108,18 @@
         <h2 class="mf-category-title fs-5">{{ category.name }}</h2>
 
         {% for item in category.items if item.is_available %}
-          <div class="card mf-item-card hover-lift mb-3" data-mf-item="{{ item.id }}"
+          {# Plat avec photo : grande image en haut de la carte. Sans photo : ligne compacte avec l'initiale du plat. #}
+          <div class="card mf-item-card hover-lift mb-3{{ ' mf-item-card--photo' if item.photo_url }}" data-mf-item="{{ item.id }}"
                data-search="{{ item.name }} {{ item.description or '' }}">
-            <div class="card-body d-flex align-items-center gap-3 flex-wrap">
-              {% if item.photo_url %}
-                <img src="{{ item.photo_url }}" alt="{{ item.name }}" class="mf-item-img" loading="lazy">
-              {% else %}
-                <div class="mf-item-noimg"><i aria-hidden="true" class="bi bi-egg-fried"></i></div>
+            {% if item.photo_url %}
+              <img src="{{ item.photo_url }}" alt="" class="mf-item-img mf-item-cover" loading="lazy" decoding="async">
+            {% endif %}
+            <div class="card-body d-flex align-items-center gap-3">
+              {% if not item.photo_url %}
+                <div class="mf-item-noimg" aria-hidden="true"><span>{{ item.name[:1]|upper }}</span></div>
               {% endif %}
-              <div class="flex-grow-1" style="min-width: 140px;">
-                <h3 class="h6 mb-1">{{ item.name }}</h3>
+              <div class="flex-grow-1 mf-item-info">
+                <h3 class="h6 mb-1" id="mf-item-name-{{ item.id }}">{{ item.name }}</h3>
                 {% if item.description %}<p class="mf-item-desc mb-1">{{ item.description }}</p>{% endif %}
                 <div class="d-flex align-items-center gap-2 flex-wrap">
                   <p class="mf-item-price mb-0">{{ "{:,}".format(item.price).replace(",", " ") }} {{ restaurant.currency }}</p>
@@ -134,9 +136,13 @@
               </div>
               <div class="mf-qty-group d-flex align-items-center gap-2 ms-auto" data-item-id="{{ item.id }}" data-price="{{ item.price }}" data-name="{{ item.name }}">
                 <input type="hidden" name="qty_{{ item.id }}" value="0">
-                <button type="button" class="btn btn-outline-secondary mf-qty-minus">−</button>
+                <button type="button" class="btn btn-outline-secondary mf-qty-minus" aria-describedby="mf-item-name-{{ item.id }}">
+                  <span aria-hidden="true">−</span><span class="visually-hidden" data-i18n="qty_remove">Retirer</span>
+                </button>
                 <span class="mf-qty-value">0</span>
-                <button type="button" class="btn btn-outline-secondary mf-qty-plus">+</button>
+                <button type="button" class="btn btn-outline-secondary mf-qty-plus" aria-describedby="mf-item-name-{{ item.id }}">
+                  <i aria-hidden="true" class="bi bi-plus-lg"></i><span class="mf-qty-plus-label" data-i18n="qty_add">Ajouter</span>
+                </button>
               </div>
             </div>
           </div>
