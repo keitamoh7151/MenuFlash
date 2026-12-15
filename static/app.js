@@ -1233,7 +1233,7 @@
           render(data.count);
 
           if (lastId !== null && data.latest_id > lastId) {
-            playNotificationSound();
+            // Pas de son ici : la sonnerie ne joue que sur la page Commandes (orders_board.js / temps réel).
             showToast(
               "\uD83C\uDD95 Nouvelle commande · " + (data.latest_table || ""),
               false,

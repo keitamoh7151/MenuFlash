@@ -464,10 +464,21 @@
       }
     }
 
+    // Les commandes affichées ici sont « vues » : on le note pour le surveillant des autres pages
+    // (app.js, initGlobalOrderWatcher), sinon il les annonce comme nouvelles au retour sur Menu.
+    function markSeen(data) {
+      var maxId = 0;
+      ((data && data.orders) || []).forEach(function (o) { if (o.id > maxId) maxId = o.id; });
+      try {
+        var stored = parseInt(sessionStorage.getItem("mf_last_order_id"), 10);
+        if (maxId && !(stored >= maxId)) sessionStorage.setItem("mf_last_order_id", String(maxId));
+      } catch (e) {}
+    }
+
     function refresh() {
       return fetch(root.dataset.feedUrl, { cache: "no-store", headers: { "X-Requested-With": "fetch" } })
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-        .then(render)
+        .then(function (data) { markSeen(data); return render(data); })
         .catch(function () { summary.textContent = "Connexion perdue, nouvelle tentative…"; });
     }
 
