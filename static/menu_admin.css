@@ -135,3 +135,13 @@ tr.mf-row-more { display: none; }
   .mf-items-tbody > tr.mf-row-more { display: none; }
   .mf-items-tbody > tr.d-none { display: none !important; }
 }
+
+
+/* ---------- Actions sans rechargement (menu_admin.js) ---------- */
+tr.mf-item-row.mf-row-pending { opacity: .45; pointer-events: none; transition: opacity .2s ease; }
+@keyframes mf-row-flash {
+  0%, 30% { background-color: var(--mf-accent-light); }
+  100% { background-color: transparent; }
+}
+tr.mf-item-row.mf-row-flash > td { animation: mf-row-flash 2.2s ease-out both; }
+.mf-category-block { transition: opacity .25s ease; }

@@ -219,7 +219,13 @@
     confirmBtn.addEventListener("click", function () {
       modal.hide();
       if (pendingForm) {
-        pendingForm.submit();
+        // Formulaire géré en JavaScript (data-mf-async) : la page envoie elle-même la requête,
+        // sans rechargement (voir menu_admin.js). Sinon : envoi classique.
+        if (pendingForm.hasAttribute("data-mf-async")) {
+          pendingForm.dispatchEvent(new CustomEvent("mf:confirmed"));
+        } else {
+          pendingForm.submit();
+        }
         pendingForm = null;
       }
     });
@@ -908,7 +914,14 @@
     var readyBanner = document.getElementById("ready-banner");
     var liveRegion = document.getElementById("status-live");
     var cancelBtn = document.getElementById("cancel-order-btn");
+    var stepsList = document.getElementById("status-steps");
+    var prepEstimate = document.getElementById("prep-estimate");
+    var autoNote = document.getElementById("autoupdate-note");
+    var reviewCard = document.getElementById("review-card");
 
+    function hide(el) { if (el) el.classList.add("d-none"); }
+
+    // La page suit la commande sans jamais se recharger : chaque statut montre ou cache ce qui le concerne.
     function applyStatus(status, label, changed) {
       var translated = (window.MFTranslate && window.MFTranslate("status_" + status)) || label;
       badge.textContent = translated;
@@ -925,6 +938,14 @@
         if (current) el.setAttribute("aria-current", "step"); else el.removeAttribute("aria-current");
       });
       if (readyBanner) readyBanner.classList.toggle("d-none", status !== "prete");
+      if (status !== "nouvelle") hide(cancelBtn);              // annulation possible seulement avant la préparation
+      if (status === "servie" || status === "annulee") { hide(prepEstimate); hide(autoNote); }
+      if (status === "annulee") { hide(stepsList); hide(reviewCard); }
+      if (status === "servie" && reviewCard && reviewCard.classList.contains("d-none")) {
+        reviewCard.classList.remove("d-none");
+        reviewCard.classList.add("mf-animate-in");
+        if (changed) setTimeout(function () { reviewCard.scrollIntoView({ behavior: "smooth", block: "center" }); }, 400);
+      }
       if (changed) {
         if (liveRegion) liveRegion.textContent = translated;
         if (status === "prete") {
@@ -943,10 +964,10 @@
               finish();
               if (data.ok) {
                 showToast(translateKey("cancel_order_success") || "Commande annulée.", false);
-                setTimeout(function () { window.location.reload(); }, 800);
+                setStatus("annulee", "Annulée");
               } else if (data.locked) {
                 showToast(translateKey("cancel_order_locked") || "Trop tard : cette commande est déjà en préparation.", true);
-                setTimeout(function () { window.location.reload(); }, 800);
+                poll();                                         // affiche aussitôt le vrai statut
               } else {
                 showToast(data.error || "Impossible d'annuler cette commande.", true);
               }
@@ -960,25 +981,31 @@
     }
 
     var currentStatus = root.dataset.status;
+    var interval = null;
+    function isFinal(status) { return status === "servie" || status === "annulee"; }
+
+    function setStatus(status, label) {
+      if (status === currentStatus) return;
+      currentStatus = status;
+      applyStatus(status, label, true);
+      badge.classList.remove("mf-pulse");
+      void badge.offsetWidth;                                   // relance l'animation
+      badge.classList.add("mf-pulse");
+      if (isFinal(status) && interval) { clearInterval(interval); interval = null; }
+    }
+
+    function poll() {
+      return fetch(pollUrl, { cache: "no-store" })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (data) { if (data && data.status) setStatus(data.status, data.status_label); })
+        .catch(function () {});
+    }
+
     applyStatus(currentStatus, root.dataset.statusLabel);
-
-    if (currentStatus === "servie" || currentStatus === "annulee") return;
-
-    var interval = setInterval(function () {
-      fetch(pollUrl).then(function (r) { return r.json(); }).then(function (data) {
-        if (data.status !== currentStatus) {
-          currentStatus = data.status;
-          applyStatus(data.status, data.status_label, true);
-          badge.classList.add("mf-pulse");
-          if (currentStatus === "servie" || currentStatus === "en_preparation") {
-            setTimeout(function () { window.location.reload(); }, 1200);
-          }
-        }
-        if (currentStatus === "servie" || currentStatus === "annulee") {
-          clearInterval(interval);
-        }
-      }).catch(function () {});
-    }, 5000);
+    if (isFinal(currentStatus)) return;
+    interval = setInterval(function () { if (!document.hidden) poll(); }, 5000);
+    // Retour sur l'onglet (téléphone en veille, autre appli) : mise à jour immédiate.
+    document.addEventListener("visibilitychange", function () { if (!document.hidden && !isFinal(currentStatus)) poll(); });
   }
 
   function initReviewForm() {

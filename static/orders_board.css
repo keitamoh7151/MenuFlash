@@ -207,3 +207,26 @@ body.ob-kitchen.ob-dark .ob-coltab.is-active span { background: rgba(43,30,21,.1
 body.ob-kitchen.ob-dark .ob-card--late { background: #FBE9E6; }
 body.ob-kitchen.ob-dark .ob-cancel,
 body.ob-kitchen.ob-dark .ob-print { background: #fff; }
+
+
+/* ---------- Animations des cartes (orders_board.js, technique FLIP) ---------- */
+.ob-card { position: relative; }
+.ob-ghosts { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
+
+/* ---------- Squelettes de chargement ---------- */
+@keyframes ob-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.ob-skel-line {
+  display: block; height: 12px; margin: 8px 0; border-radius: 6px;
+  background: linear-gradient(90deg, #EFE6D6 0%, #F8F2E7 40%, #EFE6D6 80%);
+  background-size: 200% 100%; animation: ob-shimmer 1.4s linear infinite;
+}
+.ob-skel-line--title { width: 45%; height: 18px; margin-top: 2px; }
+.ob-skel-line--meta { width: 60%; height: 10px; }
+.ob-skel-line--short { width: 55%; }
+.ob-skel-line--btn { width: 70%; height: 36px; margin: 14px 0 2px auto; border-radius: 999px; }
+.ob-skel-line--side { width: 70px; height: 14px; flex-shrink: 0; }
+.ob-skel-line--inline { display: inline-block; width: 240px; max-width: 70vw; height: 10px; margin: 4px 0 0; }
+.ob-skel { display: flex; flex-direction: column; gap: 12px; }
+.ob-skel--rows { gap: 0; }
+.ob-skel-card { border: 1px solid var(--mf-border); border-radius: var(--mf-radius-sm, 10px); padding: 12px 14px; background: #fff; }
+body.ob-kitchen.ob-dark .ob-skel-card { background: var(--mali-paper); border-color: transparent; }

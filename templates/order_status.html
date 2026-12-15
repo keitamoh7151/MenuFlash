@@ -99,7 +99,7 @@
       </div>
 
       {% if order.status not in ['servie', 'annulee'] and order.estimated_prep_minutes %}
-        <p class="small mb-3" style="color: var(--mf-accent-dark);">
+        <p class="small mb-3" id="prep-estimate" style="color: var(--mf-accent-dark);">
           <i aria-hidden="true" class="bi bi-clock-history me-1"></i>
           <span data-i18n="prep_time_label">Temps de préparation estimé</span> : ~{{ order.estimated_prep_minutes }} <span data-i18n="prep_time_min">min</span>
         </p>
@@ -124,13 +124,14 @@
       {% endif %}
 
       {% if order.status not in ['servie', 'annulee'] %}
-        <p class="small text-secondary fst-italic mb-0" data-i18n="order_autoupdate">Cette page se met à jour automatiquement.</p>
+        <p class="small text-secondary fst-italic mb-0" id="autoupdate-note" data-i18n="order_autoupdate">Cette page se met à jour automatiquement.</p>
       {% endif %}
     </div>
   </div>
 
-  {% if order.status == 'servie' and not order.reviewed %}
-    <div class="card mf-order-card mb-3" id="review-card"
+  {# Carte d'avis : rendue dès le départ (cachée) pour apparaître sans recharger quand la commande est servie. #}
+  {% if order.status != 'annulee' and not order.reviewed %}
+    <div class="card mf-order-card mb-3{{ '' if order.status == 'servie' else ' d-none' }}" id="review-card"
          data-submit-url="{{ url_for('submit_review', slug=restaurant.slug, order_id=order.id) }}">
       <div class="card-body p-4">
         <h2 class="h6 mb-1" data-i18n="review_title">Votre avis compte !</h2>

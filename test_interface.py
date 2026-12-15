@@ -117,7 +117,10 @@ class MenuClient(unittest.TestCase):
 
     def test_e_toujours_un_champ_quantite_par_plat(self):
         # le formulaire de commande lit qty_<id> : la nouvelle carte ne doit pas l'avoir perdu
-        self.assertEqual(len(re.findall(r'name="qty_\d+" value="0"', self.page)), IDS["count"])
+        with app.app_context():      # compté au moment du rendu (d'autres tests ajoutent des plats)
+            expected = MenuItem.query.filter_by(restaurant_id=IDS["rid"], is_available=True).count()
+        page = app.test_client().get("/m/chez-awa").get_data(as_text=True)
+        self.assertEqual(len(re.findall(r'name="qty_\d+" value="0"', page)), expected)
 
     def test_f_plus_d_icone_oeuf_generique(self):
         self.assertNotIn("bi-egg-fried", self.page)
@@ -212,6 +215,99 @@ class PolicesEtTraductions(unittest.TestCase):
     def test_c_nouvelles_cles_traduites_fr_en(self):
         for key in ("qty_add", "qty_remove", "ready_title", "ready_text_takeaway", "ready_text_table"):
             self.assertTrue(TRANSLATIONS["fr"].get(key)); self.assertTrue(TRANSLATIONS["en"].get(key))
+
+
+class Dynamique(unittest.TestCase):
+    """Pages qui se mettent à jour sans rechargement (transitions, suivi, cuisine, back-office)."""
+
+    def owner(self):
+        c = app.test_client(); c.get(f"/__ui/{OWNER}")
+        return c, csrf_of(c, "/admin")
+
+    def status_page(self, status):
+        oid = make_order(status)
+        c = app.test_client()
+        with app.test_request_context():
+            c.set_cookie(order_refs.OWNED_COOKIE, order_refs._state["serializer"].dumps([oid]))
+        return c.get(f"/m/chez-awa/commande/{oid}").get_data(as_text=True)
+
+    def test_a_transitions_entre_pages(self):
+        css = (ROOT / "static/theme_mali.css").read_text(encoding="utf-8")
+        self.assertIn("@view-transition { navigation: auto; }", css)
+        self.assertIn("navigation: none", css)          # respect de « limiter les animations »
+
+    def test_b_suivi_sans_aucun_rechargement(self):
+        js = (ROOT / "static/app.js").read_text(encoding="utf-8")
+        self.assertNotIn("location.reload", js)
+
+    def test_c_carte_avis_prete_mais_cachee_avant_service(self):
+        page = self.status_page("en_preparation")
+        self.assertRegex(page, r'class="card mf-order-card mb-3 d-none" id="review-card"')
+        self.assertIn('id="prep-estimate"', page)
+        self.assertIn('id="autoupdate-note"', page)
+
+    def test_d_carte_avis_visible_quand_servie(self):
+        page = self.status_page("servie")
+        self.assertRegex(page, r'class="card mf-order-card mb-3" id="review-card"')
+
+    def test_e_pas_de_carte_avis_si_annulee(self):
+        self.assertNotIn('id="review-card"', self.status_page("annulee"))
+
+    def test_f_squelettes_cuisine(self):
+        c, _ = self.owner()
+        page = c.get("/admin/commandes").get_data(as_text=True)
+        self.assertEqual(page.count('class="ob-skel" aria-hidden="true"'), 3)
+        self.assertNotIn(">Chargement…<", page)
+
+    def test_g_tableau_de_bord_marque_les_actions_dynamiques(self):
+        c, _ = self.owner()
+        page = c.get("/admin").get_data(as_text=True)
+        self.assertIn('class="mf-pause-form"', page)
+        self.assertIn('class="mf-confirm mf-delete-form" data-mf-async', page)
+        self.assertIn('id="mf-count-items-label"', page)
+        self.assertIn('id="mf-count-all"', page)
+
+    def test_h_pause_categorie_en_json_et_sans_javascript(self):
+        from models import MenuCategory
+        with app.app_context():
+            cat = MenuCategory.query.filter_by(restaurant_id=IDS["rid"]).first()
+            cid, before = cat.id, bool(cat.is_paused)
+        c, tok = self.owner()
+        r = c.post(f"/admin/categories/{cid}/toggle-pause", data={"csrf_token": tok}, headers={"X-Requested-With": "fetch"})
+        self.assertEqual(r.status_code, 200)
+        d = r.get_json()
+        self.assertTrue(d["ok"]); self.assertEqual(d["is_paused"], not before); self.assertIn("Catégorie", d["message"])
+        r = c.post(f"/admin/categories/{cid}/toggle-pause", data={"csrf_token": tok})     # envoi classique
+        self.assertEqual(r.status_code, 302)
+        with app.app_context():
+            self.assertEqual(bool(db.session.get(MenuCategory, cid).is_paused), before)
+
+    def test_i_suppression_en_json_et_sans_javascript(self):
+        with app.app_context():
+            a = MenuItem(restaurant_id=IDS["rid"], category_id=db.session.get(MenuItem, IDS["nophoto"]).category_id,
+                         name="Plat jetable A", price=100)
+            b = MenuItem(restaurant_id=IDS["rid"], category_id=a.category_id, name="Plat jetable B", price=100)
+            db.session.add_all([a, b]); db.session.commit()
+            ida, idb = a.id, b.id
+        c, tok = self.owner()
+        r = c.post(f"/admin/items/{ida}/delete", data={"csrf_token": tok}, headers={"X-Requested-With": "fetch"})
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.get_json()["ok"]); self.assertIn("Plat jetable A", r.get_json()["message"])
+        r = c.post(f"/admin/items/{idb}/delete", data={"csrf_token": tok})
+        self.assertEqual(r.status_code, 302)
+        with app.app_context():
+            self.assertIsNone(db.session.get(MenuItem, ida)); self.assertIsNone(db.session.get(MenuItem, idb))
+
+    def test_j_suppression_sans_jeton_csrf_refusee(self):
+        with app.app_context():
+            x = MenuItem(restaurant_id=IDS["rid"], category_id=db.session.get(MenuItem, IDS["nophoto"]).category_id,
+                         name="Plat protégé", price=100)
+            db.session.add(x); db.session.commit(); idx = x.id
+        c, _ = self.owner()
+        r = c.post(f"/admin/items/{idx}/delete", headers={"X-Requested-With": "fetch"})
+        self.assertNotEqual(r.status_code, 200)
+        with app.app_context():
+            self.assertIsNotNone(db.session.get(MenuItem, idx))
 
 
 if __name__ == "__main__":

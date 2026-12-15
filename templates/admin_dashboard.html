@@ -39,7 +39,7 @@
     <div class="me-auto">
       <h1 class="h4 fw-bold mb-0">Votre menu</h1>
       <div class="small text-secondary">
-        {{ categories|length }} catégorie{{ 's' if categories|length != 1 }} · {{ ns.total }} plat{{ 's' if ns.total != 1 }}
+        {{ categories|length }} catégorie{{ 's' if categories|length != 1 }} · <span id="mf-count-items-label">{{ ns.total }} plat{{ 's' if ns.total != 1 }}</span>
       </div>
     </div>
     {% if mf_menu_import is defined %}<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('admin_menu_import') }}"><i aria-hidden="true" class="bi bi-file-earmark-arrow-up me-1"></i>Importer</a>{% endif %}
@@ -72,7 +72,7 @@
                maxlength="60" autocomplete="off" aria-label="Rechercher un plat">
       </div>
       <div class="mf-chips" role="group" aria-label="Filtrer les plats">
-        <button type="button" class="mf-chip is-active" data-mf-filter="all">Tous <span>{{ ns.total }}</span></button>
+        <button type="button" class="mf-chip is-active" data-mf-filter="all">Tous <span id="mf-count-all">{{ ns.total }}</span></button>
         <button type="button" class="mf-chip" data-mf-filter="soldout">Épuisés <span id="mf-count-soldout">{{ ns.soldout }}</span></button>
         <button type="button" class="mf-chip" data-mf-filter="incomplete">À compléter <span id="mf-count-incomplete">0</span></button>
       </div>
@@ -108,7 +108,7 @@
               <button type="button" class="btn btn-sm btn-outline-secondary mf-cat-add"
                       data-bs-toggle="modal" data-bs-target="#mf-add-item-modal" data-category-id="{{ category.id }}">
                 <i aria-hidden="true" class="bi bi-plus-lg"></i><span class="d-none d-sm-inline ms-1">Plat</span></button>
-              <form method="post" action="{{ url_for('toggle_category_pause', category_id=category.id) }}">
+              <form method="post" action="{{ url_for('toggle_category_pause', category_id=category.id) }}" class="mf-pause-form">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 {% if category.is_paused %}
                   <button type="submit" class="btn btn-sm btn-success"><i aria-hidden="true" class="bi bi-play-fill me-1"></i>Réactiver</button>
@@ -191,7 +191,7 @@
                             <li><hr class="dropdown-divider"></li>
                             <li>
                               <form method="post" action="{{ url_for('delete_item', item_id=item.id) }}"
-                                    class="mf-confirm" data-confirm-message="Supprimer définitivement « {{ item.name }} » ?">
+                                    class="mf-confirm mf-delete-form" data-mf-async data-confirm-message="Supprimer définitivement « {{ item.name }} » ?">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="dropdown-item text-danger"><i aria-hidden="true" class="bi bi-trash3 me-2"></i>Supprimer</button>
                               </form>

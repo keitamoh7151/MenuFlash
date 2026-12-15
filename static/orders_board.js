@@ -305,13 +305,34 @@
       return o.elapsed <= o.prep + 10 ? "warn" : "late";
     }
 
+    var NEXT_STATUS = { nouvelle: "en_preparation", en_preparation: "prete", prete: null };
+
+    // Mise à jour optimiste : la carte change de colonne (ou sort du tableau) dès le clic, comme dans
+    // une application ; si le serveur refuse, le rafraîchissement qui suit la remet à sa vraie place.
+    function applyLocally(o, kind) {
+      var orders = (lastData.orders || []).slice();
+      var i = orders.findIndex ? orders.findIndex(function (x) { return x.id === o.id; }) : -1;
+      if (i === -1) return;
+      var next = kind === "cancel" ? null : NEXT_STATUS[o.status];
+      if (next) {
+        var moved = Object.assign({}, orders[i], { status: next });
+        if (next === "prete") moved.status_minutes = 0;
+        orders[i] = moved;
+      } else {
+        orders.splice(i, 1);
+      }
+      render(Object.assign({}, lastData, { orders: orders }));
+    }
+
     function act(o, kind) {
       if (busy[o.id]) return;
       busy[o.id] = true;
+      var expected = o.status;
+      applyLocally(o, kind);
       var target = kind === "cancel" ? root.dataset.cancelUrl : root.dataset.advanceUrl;
       // REV-01 : le serveur n'agit que si la commande a encore le statut affiché sur CET écran.
       var body = new URLSearchParams();
-      body.set("expected", o.status);
+      body.set("expected", expected);
       fetch(url(target, o.id), { method: "POST", headers: { "X-Requested-With": "fetch" }, body: body })
         .then(function (r) {
           if (r.status === 409) return r.json().then(function (d) { var e = new Error("stale"); e.message409 = d && d.error; throw e; });
@@ -320,7 +341,7 @@
         })
         .then(function () {
           if (kind === "cancel") toast("Commande de " + o.table + " annulée.", false);
-          else if (o.status === "prete") toast(o.table + " : commande servie.", false);
+          else if (expected === "prete") toast(o.table + " : commande servie.", false);
         })
         .catch(function (e) {
           if (e && e.message === "stale") toast(e.message409 || "Commande déjà mise à jour depuis un autre écran.", true);
@@ -444,7 +465,59 @@
     /* ============================ Tableau ============================ */
     var lastData = { orders: [], summary: {} };
 
+    /* Animations du tableau (technique « FLIP ») : on mesure les cartes avant de redessiner, puis
+       chaque carte qui a bougé glisse de son ancienne place à la nouvelle ; les cartes retirées
+       (servies, annulées) s'effacent sur place. Rien ne bouge si l'utilisateur limite les animations. */
+    var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var ghostLayer = null;
+
+    function measure() {
+      var pos = {};
+      if (reduceMotion || !board.animate) return pos;
+      board.querySelectorAll(".ob-card[data-id]").forEach(function (c) {
+        var r = c.getBoundingClientRect();
+        if (r.width) pos[c.dataset.id] = { rect: r, node: c, edge: getComputedStyle(c).borderLeftColor };
+      });
+      return pos;
+    }
+
+    function animateFrom(before) {
+      if (reduceMotion || !board.animate) return;
+      var now = {};
+      board.querySelectorAll(".ob-card[data-id]").forEach(function (c) {
+        now[c.dataset.id] = true;
+        var old = before[c.dataset.id];
+        if (!old) return;
+        var r = c.getBoundingClientRect();
+        if (!r.width) return;
+        var dx = old.rect.left - r.left, dy = old.rect.top - r.top;
+        if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+        var moved = Math.abs(dx) > 40;                          // changement de colonne
+        c.animate([
+          { transform: "translate(" + dx + "px," + dy + "px)" + (moved ? " scale(1.03)" : ""), boxShadow: moved ? "0 18px 40px rgba(43,30,21,.25)" : "none", zIndex: 5 },
+          { transform: "none", boxShadow: "0 0 0 rgba(0,0,0,0)", zIndex: 5 }
+        ], { duration: moved ? 460 : 300, easing: "cubic-bezier(.2,.8,.2,1)" });
+      });
+      Object.keys(before).forEach(function (id) {
+        if (now[id]) return;
+        var old = before[id];
+        if (!ghostLayer) {
+          ghostLayer = el("div", "ob-ghosts");
+          ghostLayer.setAttribute("aria-hidden", "true");
+          document.body.appendChild(ghostLayer);
+        }
+        var g = old.node;                                       // l'ancienne carte, détachée du tableau
+        g.style.cssText = "position:fixed;margin:0;pointer-events:none;left:" + old.rect.left + "px;top:" +
+          old.rect.top + "px;width:" + old.rect.width + "px;height:" + old.rect.height + "px;border-left-color:" + old.edge;
+        ghostLayer.appendChild(g);
+        g.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-10px) scale(.96)" }],
+                  { duration: 320, easing: "ease-in", fill: "forwards" });
+        setTimeout(function () { g.remove(); }, 340);           // minuterie : fiable même onglet caché
+      });
+    }
+
     function render(data) {
+      var before = measure();
       lastData = data;
       var orders = data.orders || [];
       var seen = {};
@@ -478,6 +551,7 @@
         if (s.oldest_table) parts.push("plus ancienne : " + s.oldest_table + " (" + minutes(s.oldest_minutes) + ")");
         summary.textContent = parts.join(" · ");
       }
+      animateFrom(before);
     }
 
     // Les commandes affichées ici sont « vues » : on le note pour le surveillant des autres pages
@@ -492,6 +566,9 @@
     }
 
     function refresh() {
+      // Une action est en cours sur une carte : on attend sa réponse (elle relance elle-même le
+      // rafraîchissement), sinon l'ancien état du serveur ramènerait la carte en arrière.
+      if (Object.keys(busy).length) return Promise.resolve();
       return fetch(root.dataset.feedUrl, { cache: "no-store", headers: { "X-Requested-With": "fetch" } })
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
         .then(function (data) { markSeen(data); return render(data); })
@@ -560,7 +637,25 @@
       hist.page = data.page;
     }
 
-    function loadHistory() {
+    function historySkeleton() {
+      histList.textContent = "";
+      var box = el("div", "ob-skel ob-skel--rows");
+      box.setAttribute("aria-hidden", "true");
+      for (var i = 0; i < 5; i++) {
+        var row = el("div", "ob-hrow");
+        var left = el("div", "ob-hmain");
+        left.appendChild(el("div", "ob-skel-line ob-skel-line--meta"));
+        left.appendChild(el("div", "ob-skel-line"));
+        row.appendChild(left);
+        row.appendChild(el("div", "ob-skel-line ob-skel-line--side"));
+        box.appendChild(row);
+      }
+      histList.appendChild(box);
+    }
+
+    // withSkeleton : changement de filtre ou de page (pas pendant le rafraîchissement automatique).
+    function loadHistory(withSkeleton) {
+      if (withSkeleton === true) historySkeleton();
       var u = root.dataset.historyUrl + "?filtre=" + encodeURIComponent(hist.filter) + "&page=" + hist.page;
       return fetch(u, { cache: "no-store", headers: { "X-Requested-With": "fetch" } })
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
@@ -572,11 +667,11 @@
       chip.addEventListener("click", function () {
         hist.filter = chip.dataset.obFilter; hist.page = 1;
         document.querySelectorAll("[data-ob-filter]").forEach(function (c) { c.classList.toggle("is-active", c === chip); });
-        loadHistory();
+        loadHistory(true);
       });
     });
-    document.getElementById("ob-prev").addEventListener("click", function () { hist.page = Math.max(1, hist.page - 1); loadHistory(); });
-    document.getElementById("ob-next").addEventListener("click", function () { hist.page += 1; loadHistory(); });
+    document.getElementById("ob-prev").addEventListener("click", function () { hist.page = Math.max(1, hist.page - 1); loadHistory(true); });
+    document.getElementById("ob-next").addEventListener("click", function () { hist.page += 1; loadHistory(true); });
 
     /* ============================ Vues ============================ */
     function setView(v) {
@@ -587,7 +682,7 @@
         b.classList.toggle("is-active", b.dataset.obView === v);
         b.setAttribute("aria-selected", b.dataset.obView === v ? "true" : "false");
       });
-      if (v === "history") loadHistory();
+      if (v === "history") loadHistory(true);
       schedule();
     }
     document.querySelectorAll("[data-ob-view]").forEach(function (b) {

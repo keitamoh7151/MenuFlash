@@ -299,3 +299,21 @@ body.mf-mali .mf-signup-url-prefix { background: #F6EEDD; }
 .mf-mali-flag { display: inline-flex; vertical-align: middle; margin-left: 6px; border-radius: 2px; overflow: hidden; }
 .mf-mali-flag span { width: 7px; height: 12px; display: block; }
 body:has(.mf-auth-bg) .mf-mali-footer { display: none; }
+
+
+/* ==========================================================================
+   Transitions entre les pages (API View Transitions, navigation classique)
+   La page ne « clignote » plus en blanc : l'ancienne s'efface pendant que la nouvelle apparaît,
+   la barre de navigation reste immobile. Navigateurs sans prise en charge (Firefox, anciens
+   Safari) : navigation normale, rien ne casse. Désactivé si l'utilisateur limite les animations.
+   ========================================================================== */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+}
+body.mf-mali .mf-navbar { view-transition-name: mf-navbar; }
+@keyframes mf-vt-out { to { opacity: 0; } }
+@keyframes mf-vt-in { from { opacity: 0; transform: translateY(8px); } }
+::view-transition-old(root) { animation: mf-vt-out .16s ease-in both; }
+::view-transition-new(root) { animation: mf-vt-in .26s cubic-bezier(.2, .8, .2, 1) .06s both; }
+::view-transition-group(mf-navbar) { animation-duration: 0s; }

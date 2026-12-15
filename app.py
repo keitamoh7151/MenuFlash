@@ -1832,7 +1832,10 @@ def toggle_category_pause(category_id):
     log_menu_change(restaurant.id, current_user, action,
                      f"Catégorie « {category.name} » {verb}.")
     db.session.commit()
-    flash(f"Catégorie « {category.name} » {verb}.", "success")
+    message = f"Catégorie « {category.name} » {verb}."
+    if request.headers.get("X-Requested-With") == "fetch":
+        return jsonify({"ok": True, "is_paused": category.is_paused, "message": message})
+    flash(message, "success")
     return redirect(url_for("admin_dashboard"))
 
 
@@ -2016,6 +2019,8 @@ def delete_item(item_id):
                      f"Plat « {name} » supprimé.")
     db.session.delete(item)
     db.session.commit()
+    if request.headers.get("X-Requested-With") == "fetch":
+        return jsonify({"ok": True, "message": f"« {name} » a été supprimé du menu."})
     return redirect(url_for("admin_dashboard"))
 
 

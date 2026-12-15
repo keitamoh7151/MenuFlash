@@ -3,6 +3,20 @@
 {% block extra_head %}
 <link rel="stylesheet" href="{{ static_v('orders_board.css') }}">
 {% endblock %}
+{# Squelettes affichés jusqu'à la première réponse du serveur (remplacés par orders_board.js). #}
+{% macro ob_skeleton() -%}
+  <div class="ob-skel" aria-hidden="true">
+    {% for _ in range(2) %}
+    <div class="ob-skel-card">
+      <div class="ob-skel-line ob-skel-line--title"></div>
+      <div class="ob-skel-line ob-skel-line--meta"></div>
+      <div class="ob-skel-line"></div>
+      <div class="ob-skel-line ob-skel-line--short"></div>
+      <div class="ob-skel-line ob-skel-line--btn"></div>
+    </div>
+    {% endfor %}
+  </div>
+{%- endmacro %}
 {% block content %}
 {% include "_admin_navbar.html" %}
 <main id="contenu-principal" tabindex="-1">
@@ -22,7 +36,7 @@
   <div class="ob-toolbar">
     <div class="ob-title">
       <h1 class="h5 fw-bold mb-0">Commandes</h1>
-      <div class="ob-summary" id="ob-summary" aria-live="polite">Chargement…</div>
+      <div class="ob-summary" id="ob-summary" aria-live="polite"><span class="ob-skel-line ob-skel-line--inline" aria-hidden="true"></span><span class="visually-hidden">Chargement des commandes…</span></div>
     </div>
     <div class="ob-actions">
       {% if current_user.is_owner %}
@@ -121,15 +135,15 @@
     <div class="ob-board" id="ob-board" data-active-col="nouvelle">
       <div class="ob-col ob-col--nouvelle" data-col="nouvelle">
         <div class="ob-col-head"><i aria-hidden="true" class="bi bi-bell-fill"></i><span>Nouvelles</span><b data-ob-count="nouvelle">0</b></div>
-        <div class="ob-col-body" id="ob-col-nouvelle"></div>
+        <div class="ob-col-body" id="ob-col-nouvelle">{{ ob_skeleton() }}</div>
       </div>
       <div class="ob-col ob-col--en_preparation" data-col="en_preparation">
         <div class="ob-col-head"><i aria-hidden="true" class="bi bi-fire"></i><span>En préparation</span><b data-ob-count="en_preparation">0</b></div>
-        <div class="ob-col-body" id="ob-col-en_preparation"></div>
+        <div class="ob-col-body" id="ob-col-en_preparation">{{ ob_skeleton() }}</div>
       </div>
       <div class="ob-col ob-col--prete" data-col="prete">
         <div class="ob-col-head"><i aria-hidden="true" class="bi bi-check2-circle"></i><span>Prêtes à servir</span><b data-ob-count="prete">0</b></div>
-        <div class="ob-col-body" id="ob-col-prete"></div>
+        <div class="ob-col-body" id="ob-col-prete">{{ ob_skeleton() }}</div>
       </div>
     </div>
 
