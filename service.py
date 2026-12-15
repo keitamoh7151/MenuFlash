@@ -257,12 +257,14 @@ def init_service(app, *, owner_required, active_restaurant, limiter=None, log_me
         if st["open"]:
             return None
         msg = st["message"] or "Le restaurant ne prend pas de commandes pour le moment."
+        key = "err_not_taking_orders"
         if st["reason"] == "hours":
+            key = "err_closed_now"
             msg = "Le restaurant est fermé actuellement." + (
                 f" {next_opening_text(st['next'])}." if st["next"] else "")
         if request.headers.get("X-Requested-With") == "fetch" or request.is_json:
-            return jsonify({"ok": False, "error": msg, "closed": True}), 409
-        flash(msg, "error")
+            return jsonify({"ok": False, "error": msg, "error_key": key, "closed": True}), 409
+        flash(msg, "error|" + key)
         return redirect(url_for("public_menu", slug=slug))
 
     # ---------------- Table du client (même logique que le menu public) ----------------
@@ -288,12 +290,14 @@ def init_service(app, *, owner_required, active_restaurant, limiter=None, log_me
             abort(404)
         kind = request.form.get("kind", "")
         if kind not in CALL_KINDS:
-            return jsonify({"ok": False, "error": "Demande invalide."}), 400
+            return jsonify({"ok": False, "error": "Demande invalide.", "error_key": "err_invalid_request"}), 400
         if not opening_status(r.id)["open"]:
-            return jsonify({"ok": False, "error": "Le restaurant est fermé actuellement."}), 409
+            return jsonify({"ok": False, "error": "Le restaurant est fermé actuellement.",
+                            "error_key": "err_closed_now"}), 409
         table = _resolve_table(r)
         if not table:
-            return jsonify({"ok": False, "error": "Table inconnue : scannez le QR code de votre table."}), 400
+            return jsonify({"ok": False, "error": "Table inconnue : scannez le QR code de votre table.",
+                            "error_key": "err_unknown_table"}), 400
         now = datetime.utcnow()
         recent = ServiceCall.query.filter(
             ServiceCall.restaurant_id == r.id, ServiceCall.table_label == table,
@@ -305,7 +309,8 @@ def init_service(app, *, owner_required, active_restaurant, limiter=None, log_me
             ServiceCall.restaurant_id == r.id, ServiceCall.status == "en_attente",
             ServiceCall.created_at >= now - timedelta(minutes=CALL_VISIBLE_MINUTES)).count()
         if pending >= MAX_PENDING_CALLS:
-            return jsonify({"ok": False, "error": "Trop de demandes en cours, merci de patienter."}), 429
+            return jsonify({"ok": False, "error": "Trop de demandes en cours, merci de patienter.",
+                            "error_key": "err_too_many_calls"}), 429
         db.session.add(ServiceCall(restaurant_id=r.id, table_label=table, kind=kind))
         db.session.commit()
         return jsonify({"ok": True})

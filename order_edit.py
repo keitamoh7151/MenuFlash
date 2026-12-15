@@ -162,28 +162,28 @@ def init_order_edit(app, *, limiter=None):
         return {m.id: m for m in rows}
 
     def increase_problem(restaurant, line, menu_item):
-        """Pourquoi on ne peut pas ajouter une unité de cette ligne (None = on peut)."""
+        """Pourquoi on ne peut pas ajouter une unité de cette ligne : (clé i18n, message), ou None = on peut."""
         if not getattr(restaurant, "is_subscription_valid", True):
-            return "Ce restaurant n'accepte plus de commandes."
+            return "err_no_more_orders", "Ce restaurant n'accepte plus de commandes."
         try:
             from sa_controls import control_for
             control = control_for(restaurant.id)
             if control is not None and control.orders_blocked:
-                return "Ce restaurant n'accepte pas de commandes en ligne pour le moment."
+                return "err_orders_blocked", "Ce restaurant n'accepte pas de commandes en ligne pour le moment."
         except Exception:
             db.session.rollback()
         if menu_item is not None:                                       # audit lot 3 : catégorie en pause
             from models import MenuCategory
             _category = db.session.get(MenuCategory, menu_item.category_id)
             if _category is not None and _category.is_paused:
-                return "Cette catégorie est momentanément indisponible."
+                return "err_edit_category_paused", "Cette catégorie est momentanément indisponible."
         if menu_item is None or not menu_item.is_available:
-            return "Ce plat n'est plus disponible : vous ne pouvez plus en ajouter."
+            return "err_edit_item_unavailable", "Ce plat n'est plus disponible : vous ne pouvez plus en ajouter."
         if int(menu_item.price or 0) != int(line.item_price or 0):
-            return ("Le prix de ce plat a changé : ajoutez-le depuis le menu "
-                    "(bouton « Ajouter d'autres plats »).")
+            return ("err_edit_price_changed", "Le prix de ce plat a changé : ajoutez-le depuis le menu "
+                                              "(bouton « Ajouter d'autres plats »).")
         if int(line.quantity or 0) >= MAX_LINE_QUANTITY:
-            return f"Maximum {MAX_LINE_QUANTITY} unités par plat."
+            return "err_edit_max_qty", f"Maximum {MAX_LINE_QUANTITY} unités par plat."
         return None
 
     def lines_payload(restaurant, order):
@@ -225,7 +225,7 @@ def init_order_edit(app, *, limiter=None):
     def order_lines_json(slug, order_id):
         restaurant, order = get_order(slug, order_id)
         if order is None or not _owned(order_id):
-            return _no_store({"ok": False, "error": NOT_MINE}, 404)
+            return _no_store({"ok": False, "error": NOT_MINE, "error_key": "err_not_this_device"}, 404)
         return _no_store({"ok": True, "editable": order.status == editable, "status": order.status,
                           "status_label": labels.get(order.status, order.status),
                           "lines": lines_payload(restaurant, order), "total": int(order.total or 0),
@@ -237,23 +237,24 @@ def init_order_edit(app, *, limiter=None):
         # qui n'est pas la vôtre (on ne révèle pas son existence).
         restaurant, order = get_order(slug, order_id)
         if order is None or not _owned(order_id):
-            return _no_store({"ok": False, "error": NOT_MINE}, 404)
+            return _no_store({"ok": False, "error": NOT_MINE, "error_key": "err_not_this_device"}, 404)
 
         line_id, new_quantity = _int(request.form.get("line_id")), _int(request.form.get("quantity"))
         raw_expected = request.form.get("expected")
         expected = _int(raw_expected) if raw_expected not in (None, "") else None
         if line_id is None or new_quantity is None:
-            return _no_store({"ok": False, "error": "Demande invalide."}, 400)
+            return _no_store({"ok": False, "error": "Demande invalide.", "error_key": "err_invalid_request"}, 400)
 
         try:
             # On verrouille la commande puis on RELIT son statut : la cuisine peut avoir avancé entre-temps.
             restaurant, order = get_order(slug, order_id, lock=True)
             if order is None:
                 db.session.rollback()
-                return _no_store({"ok": False, "error": NOT_MINE}, 404)
+                return _no_store({"ok": False, "error": NOT_MINE, "error_key": "err_not_this_device"}, 404)
             if order.status != editable:
                 db.session.rollback()
-                return _no_store({"ok": False, "locked": True, "error": LOCKED_MSG, "status": order.status,
+                return _no_store({"ok": False, "locked": True, "error": LOCKED_MSG, "error_key": "err_order_locked_edit",
+                                  "status": order.status,
                                   "status_label": labels.get(order.status, order.status)}, 409)
 
             snapshot = [{"id": i.id, "quantity": int(i.quantity or 0)} for i in order.items]
@@ -265,16 +266,23 @@ def init_order_edit(app, *, limiter=None):
                 return _no_store(payload, status)
 
             if verdict == "not_found":
-                return refusal({"ok": False, "stale": True, "error": "Ce plat n'est plus dans la commande."}, 409)
+                return refusal({"ok": False, "stale": True, "error": "Ce plat n'est plus dans la commande.",
+                                "error_key": "err_edit_item_gone"}, 409)
             if verdict == "invalid":
                 db.session.rollback()
-                return _no_store({"ok": False, "error": plan}, 400)
+                if 0 <= new_quantity <= MAX_LINE_QUANTITY:
+                    key, params = "err_edit_qty_same", {}
+                else:
+                    key, params = "err_edit_qty_invalid", {"max": MAX_LINE_QUANTITY}
+                return _no_store({"ok": False, "error": plan, "error_key": key, "error_params": params}, 400)
             if verdict == "stale":
                 return refusal({"ok": False, "stale": True,
-                                "error": "La commande a changé : vérifiez la liste et recommencez."}, 409)
+                                "error": "La commande a changé : vérifiez la liste et recommencez.",
+                                "error_key": "err_edit_stale"}, 409)
             if verdict == "last_item":
                 return refusal({"ok": False, "last_item": True,
-                                "error": "C'est le dernier plat de la commande. Pour le retirer, annulez la commande."}, 409)
+                                "error": "C'est le dernier plat de la commande. Pour le retirer, annulez la commande.",
+                                "error_key": "err_edit_last_item"}, 409)
 
             item = next(i for i in order.items if i.id == line_id)
             if plan["action"] == "increase":
@@ -283,7 +291,7 @@ def init_order_edit(app, *, limiter=None):
                     menu_item = None
                 problem = increase_problem(restaurant, item, menu_item)
                 if problem:
-                    return refusal({"ok": False, "refused": True, "error": problem}, 409)
+                    return refusal({"ok": False, "refused": True, "error": problem[1], "error_key": problem[0]}, 409)
 
             name = item.item_name
             if plan["action"] == "remove":
@@ -301,7 +309,8 @@ def init_order_edit(app, *, limiter=None):
         except Exception:
             db.session.rollback()
             log.exception("Modification d'un plat impossible (commande %s)", order_id)
-            return _no_store({"ok": False, "error": "Impossible de modifier la commande pour le moment."}, 500)
+            return _no_store({"ok": False, "error": "Impossible de modifier la commande pour le moment.",
+                              "error_key": "err_edit_failed"}, 500)
 
         order = db.session.get(Order, order_id)
         try:

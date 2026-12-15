@@ -295,7 +295,8 @@ def init_plans(app, *, super_admin_required, active_restaurant, log_audit=None):
                 restaurant = Restaurant.query.filter_by(slug=slug, is_active=True).first_or_404()
                 if not has_feature(restaurant, "takeaway"):
                     if request.headers.get("X-Requested-With") == "fetch":
-                        return jsonify(ok=False, error="Les commandes à emporter nécessitent la formule Pro."), 403
+                        return jsonify(ok=False, error="Les commandes à emporter nécessitent la formule Pro.",
+                                       error_key="err_takeaway_pro"), 403
                     return locked("takeaway")
             return original_place_order(slug, *args, **kwargs)
         app.view_functions["place_order"] = place_order

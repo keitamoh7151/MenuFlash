@@ -55,6 +55,7 @@ ni de le photographier. Le code secret arrête ceux qui devinent des adresses ; 
 Nouvelle table « qr_access » (qr_id, restaurant_id, code), créée au démarrage, incluse dans les sauvegardes,
 supprimée avec le restaurant. Aucune dépendance nouvelle.
 """
+import json
 import logging
 import re
 import secrets
@@ -88,13 +89,13 @@ INVALID_LIMIT = 15                                 # codes invalides tolérés�
 INVALID_WINDOW = 600                               # …par tranche de 10 minutes et par adresse IP
 AUDIT_PER_WINDOW = 3                               # lignes de journal par IP et par tranche
 
+# REV-28 : texte en français seulement ; la version anglaise est dans i18n.py (clés err_qr_*),
+# choisie par le navigateur selon la langue du client (JSON « error_key » ou flash « error|clé »).
 MSG_BOUND = ("Code QR non reconnu : vous restez à « {label} ». Pour changer de table, scannez le QR code "
-             "de la nouvelle table. / Unrecognized QR code: you stay at “{label}”. To change table, "
-             "scan the new table's QR code.")
-MSG_FREE = ("Pour commander à table, scannez le QR code de votre table (les cookies doivent être autorisés). / "
-            "To order at your table, scan your table's QR code (cookies must be enabled).")
+             "de la nouvelle table.")
+MSG_FREE = "Pour commander à table, scannez le QR code de votre table (les cookies doivent être autorisés)."
 MSG_MISMATCH = ("Cette demande ne correspond pas à votre table. Scannez le QR code de votre table, puis "
-                "réessayez. / This request does not match your table. Scan your table's QR code and try again.")
+                "réessayez.")
 MSG_TOO_MANY = ("Trop de codes invalides. Réessayez dans quelques minutes. / "
                 "Too many invalid codes. Please try again in a few minutes.")
 
@@ -412,8 +413,9 @@ def init_qr_security(app, *, owner_required, active_restaurant, log_audit):
     def refuse(message, restaurant, status=403):
         if request.headers.get("X-Requested-With") == "fetch" or request.is_json \
                 or request.endpoint == "service_call":
-            return jsonify({"ok": False, "error": message, "table_mismatch": True}), status
-        flash(message, "error")
+            return jsonify({"ok": False, "error": message, "error_key": "err_qr_mismatch",
+                            "table_mismatch": True}), status
+        flash(message, "error|err_qr_mismatch")
         return redirect(url_for("public_menu", slug=restaurant.slug))
 
     def set_request_table(args=None, form=None):
@@ -463,9 +465,10 @@ def init_qr_security(app, *, owner_required, active_restaurant, log_audit):
         if n <= AUDIT_PER_WINDOW:
             audit("qr_code_invalid", restaurant, f"qr={clean(raw)!r}")
         if bound is not None:
-            flash(MSG_BOUND.format(label=bound.label), "error")
+            flash(MSG_BOUND.format(label=bound.label),
+                  "error|err_qr_bound|" + json.dumps({"label": bound.label}, ensure_ascii=False))
             return redirect(url_for("public_menu", slug=slug, **dict(params, qr=display_slug(bound.label))))
-        flash(MSG_FREE, "error")
+        flash(MSG_FREE, "error|err_qr_free")
         return redirect(url_for("public_menu", slug=slug, **params))
 
     def guard_table_claim(restaurant, claim_id, claim_label):

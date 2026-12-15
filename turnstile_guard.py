@@ -114,7 +114,8 @@ def init(app, *, log_audit=None, client_ip=None):
             except Exception:
                 log.exception("Journal indisponible")
         message = MSG_MISSING if reason == "jeton absent" else MSG_FAILED
+        key = "err_captcha_pending" if reason == "jeton absent" else "err_captcha_failed"
         if request.headers.get("X-Requested-With") == "fetch":
-            return jsonify(ok=False, error=message, captcha=True), 403
-        flash(message, "error")
+            return jsonify(ok=False, error=message, error_key=key, captcha=True), 403
+        flash(message, "error|" + key)
         return redirect(url_for("public_menu", slug=slug))

@@ -131,6 +131,31 @@
   }
   window.MFTranslate = translateKey;
 
+  // REV-28 : remplace {nom} par params.nom (texte brut, affiché ensuite via textContent).
+  function fillParams(text, params) {
+    Object.keys(params || {}).forEach(function (k) { text = text.split("{" + k + "}").join(String(params[k])); });
+    return text;
+  }
+
+  // REV-28 : texte d'une erreur renvoyée par le serveur ({ error, error_key, error_params }).
+  // En français, le texte du serveur fait foi (il peut contenir un détail, ex. l'heure de réouverture) ;
+  // dans une autre langue, on traduit la clé avec TRANSLATIONS (i18n.py), sinon on garde le texte reçu.
+  function errorText(data, fallbackKey, fallbackFr) {
+    data = data || {};
+    if (data.error_key && getCurrentLang() !== "fr") {
+      var translated = translateKey(data.error_key);
+      if (translated) return fillParams(translated, data.error_params);
+    }
+    if (data.error) return data.error;
+    return (fallbackKey && translateKey(fallbackKey)) || fallbackFr || "";
+  }
+  window.MFErrorText = errorText;
+
+  // Message fixe traduit : clé de TRANSLATIONS, avec repli français si le dictionnaire est absent.
+  function tr(key, fallbackFr, params) {
+    return fillParams(translateKey(key) || fallbackFr, params);
+  }
+
   function applyLangToDom(lang) {
     document.querySelectorAll("[data-i18n]").forEach(function (el) {
       var key = el.getAttribute("data-i18n");
@@ -195,7 +220,17 @@
     try { messages = JSON.parse(dataEl.textContent); } catch (e) { return; }
     if (!Array.isArray(messages)) return;
     messages.forEach(function (pair, index) {
-      setTimeout(function () { showToast(pair[1], pair[0] === "error"); }, index * 150);
+      // REV-28 : catégorie « error|clé[|{params JSON}] » = message client traduisible.
+      var category = String(pair[0] || ""), text = pair[1];
+      var parts = category.split("|");
+      if (parts.length > 1 && parts[1]) {
+        var params = null;
+        if (parts.length > 2) {
+          try { params = JSON.parse(parts.slice(2).join("|")); } catch (e) { params = null; }
+        }
+        text = errorText({ error: text, error_key: parts[1], error_params: params });
+      }
+      setTimeout(function () { showToast(text, parts[0] === "error"); }, index * 150);
     });
   }
 
@@ -623,18 +658,18 @@
           }
           if (!data.ok) {
             if (data.locked) {
-              showToast(data.error, true);
+              showToast(errorText(data), true);
               exitAddMode();
               refreshMyOrders();
-              return { ok: false, handled: true, error: data.error };
+              return { ok: false, handled: true, error: errorText(data) };
             }
-            var message = data.error || "Une erreur est survenue.";
+            var message = errorText(data, "err_generic", "Une erreur est survenue.");
             if (!takeaway) showToast(message, true);
             return { ok: false, error: message };
           }
 
           if (addModeOrderId) {
-            showToast("Plats ajoutés à la commande #" + data.id + ".", false);
+            showToast(tr("toast_items_added", "Plats ajoutés à la commande #{id}.", { id: data.id }), false);
             exitAddMode();
           } else {
             orderClientToken = null;                     // panier suivant = nouveau jeton
@@ -644,7 +679,7 @@
               window.location.href = data.detail_url;
               return { ok: true };
             }
-            showToast("Commande envoyée ! Suivez-la dans « Mes commandes ».", false);
+            showToast(tr("toast_order_sent", "Commande envoyée ! Suivez-la dans « Mes commandes »."), false);
           }
 
           refreshMyOrders();
@@ -655,7 +690,7 @@
           return { ok: true };
         })
         .catch(function () {
-          var message = "Impossible d'envoyer la commande. Vérifiez votre connexion.";
+          var message = tr("err_network_order", "Impossible d'envoyer la commande. Vérifiez votre connexion.");
           if (!takeaway) showToast(message, true);
           return { ok: false, error: message };
         });
@@ -706,13 +741,13 @@
           } else if (data.locked) {
             showToast(translateKey("cancel_order_locked") || "Trop tard : cette commande est déjà en préparation.", true);
           } else {
-            showToast(data.error || "Impossible d'annuler cette commande.", true);
+            showToast(errorText(data, "err_cancel_failed", "Impossible d'annuler cette commande."), true);
           }
           refreshMyOrders();
           if (onDone) onDone();
         })
         .catch(function () {
-          showToast("Impossible d'annuler la commande. Vérifiez votre connexion.", true);
+          showToast(tr("err_cancel_network", "Impossible d'annuler la commande. Vérifiez votre connexion."), true);
           if (onDone) onDone();
         });
     }
@@ -969,12 +1004,12 @@
                 showToast(translateKey("cancel_order_locked") || "Trop tard : cette commande est déjà en préparation.", true);
                 poll();                                         // affiche aussitôt le vrai statut
               } else {
-                showToast(data.error || "Impossible d'annuler cette commande.", true);
+                showToast(errorText(data, "err_cancel_failed", "Impossible d'annuler cette commande."), true);
               }
             })
             .catch(function () {
               finish();
-              showToast("Impossible d'annuler la commande. Vérifiez votre connexion.", true);
+              showToast(tr("err_cancel_network", "Impossible d'annuler la commande. Vérifiez votre connexion."), true);
             });
         });
       });
@@ -1054,12 +1089,12 @@
                 '<i aria-hidden="true" class="bi bi-check-circle-fill me-2"></i>' + thanksText + '</div>';
             } else {
               submitBtn.disabled = false;
-              showToast(data.error || "Impossible d'enregistrer votre avis.", true);
+              showToast(errorText(data, "err_review_failed", "Impossible d'enregistrer votre avis."), true);
             }
           })
           .catch(function () {
             submitBtn.disabled = false;
-            showToast("Impossible d'enregistrer votre avis. Vérifiez votre connexion.", true);
+            showToast(tr("err_review_network", "Impossible d'enregistrer votre avis. Vérifiez votre connexion."), true);
           });
       });
     }

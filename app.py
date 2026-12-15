@@ -1406,8 +1406,8 @@ def place_order(slug):
     if not items_to_order:
         message = "Veuillez sélectionner au moins un plat avant d'envoyer la commande."
         if wants_json:
-            return jsonify({"ok": False, "error": message}), 400
-        flash(message, "error")
+            return jsonify({"ok": False, "error": message, "error_key": "err_cart_empty"}), 400
+        flash(message, "error|err_cart_empty")
         params = {}
         if table_label:
             params["t"] = table_label
@@ -1453,8 +1453,8 @@ def place_order(slug):
                 return _replay_response(slug, existing, wants_json)
         logger.exception("Commande non enregistrée (restaurant %s)", restaurant.id)
         if wants_json:
-            return jsonify({"ok": False, "error": ORDER_SAVE_FAILED_MESSAGE}), 500
-        flash(ORDER_SAVE_FAILED_MESSAGE, "error")
+            return jsonify({"ok": False, "error": ORDER_SAVE_FAILED_MESSAGE, "error_key": "err_order_save_failed"}), 500
+        flash(ORDER_SAVE_FAILED_MESSAGE, "error|err_order_save_failed")
         return redirect(url_for("public_menu", slug=slug))
 
     for _hook in ORDER_COMMITTED_HOOKS:
@@ -1474,13 +1474,15 @@ def add_to_order(slug, order_id):
     order = Order.query.filter_by(id=order_id, restaurant_id=restaurant.id).first_or_404()
 
     if not restaurant.is_subscription_valid:
-        return jsonify({"ok": False, "error": "Ce restaurant n'accepte plus de commandes."}), 404
+        return jsonify({"ok": False, "error": "Ce restaurant n'accepte plus de commandes.",
+                        "error_key": "err_no_more_orders"}), 404
 
     if order.status != EDITABLE_STATUS:
         return jsonify({
             "ok": False,
             "error": "Cette commande est déjà en préparation et ne peut plus être modifiée. "
                      "Vous pouvez envoyer les plats supplémentaires en tant que nouvelle commande.",
+            "error_key": "err_order_locked_edit",
             "locked": True,
             "status": order.status,
             "status_label": ORDER_STATUS_LABELS.get(order.status, order.status),
@@ -1488,7 +1490,8 @@ def add_to_order(slug, order_id):
 
     items_to_add = _parse_requested_items(restaurant)
     if not items_to_add:
-        return jsonify({"ok": False, "error": "Veuillez sélectionner au moins un plat à ajouter."}), 400
+        return jsonify({"ok": False, "error": "Veuillez sélectionner au moins un plat à ajouter.",
+                        "error_key": "err_add_empty"}), 400
 
     for menu_item, qty in items_to_add:
         db.session.add(OrderItem(
@@ -1507,6 +1510,7 @@ def add_to_order(slug, order_id):
             "ok": False,
             "error": "Cette commande est déjà en préparation et ne peut plus être modifiée. "
                      "Vous pouvez envoyer les plats supplémentaires en tant que nouvelle commande.",
+            "error_key": "err_order_locked_edit",
             "locked": True,
             "status": status,
             "status_label": ORDER_STATUS_LABELS.get(status, status),
@@ -1529,6 +1533,7 @@ def cancel_order_by_client(slug, order_id):
         return jsonify({
             "ok": False,
             "error": "Cette commande est déjà en préparation et ne peut plus être annulée.",
+            "error_key": "err_order_locked_cancel",
             "locked": True,
             "status": order.status,
             "status_label": ORDER_STATUS_LABELS.get(order.status, order.status),
@@ -1540,6 +1545,7 @@ def cancel_order_by_client(slug, order_id):
         return jsonify({
             "ok": False,
             "error": "Cette commande est déjà en préparation et ne peut plus être annulée.",
+            "error_key": "err_order_locked_cancel",
             "locked": True,
             "status": status,
             "status_label": ORDER_STATUS_LABELS.get(status, status),
@@ -1624,9 +1630,11 @@ def submit_review(slug, order_id):
     order = Order.query.filter_by(id=order_id, restaurant_id=restaurant.id).first_or_404()
 
     if order.status != "servie":
-        return jsonify({"ok": False, "error": "Cette commande n'est pas encore marquée comme servie."}), 409
+        return jsonify({"ok": False, "error": "Cette commande n'est pas encore marquée comme servie.",
+                        "error_key": "err_review_not_served"}), 409
     if order.reviewed:
-        return jsonify({"ok": False, "error": "Vous avez déjà donné votre avis pour cette commande."}), 409
+        return jsonify({"ok": False, "error": "Vous avez déjà donné votre avis pour cette commande.",
+                        "error_key": "err_review_done"}), 409
 
     any_rating = False
     for item in order.items:
@@ -1645,7 +1653,8 @@ def submit_review(slug, order_id):
             any_rating = True
 
     if not any_rating:
-        return jsonify({"ok": False, "error": "Veuillez noter au moins un plat."}), 400
+        return jsonify({"ok": False, "error": "Veuillez noter au moins un plat.",
+                        "error_key": "err_review_no_rating"}), 400
 
     order.comment = (request.form.get("comment") or "").strip()[:500] or None
     order.reviewed = True

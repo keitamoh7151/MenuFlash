@@ -91,7 +91,9 @@
             }, 60000);
           } else {
             btn.disabled = false;
-            toast((res.d && res.d.error) || t("error"), true);
+            // REV-28 : message du serveur traduit via sa clé (app.js), sinon texte reçu.
+            var msg = res.d && (window.MFErrorText ? window.MFErrorText(res.d) : res.d.error);
+            toast(msg || t("error"), true);
             if (res.status === 409) { cfg.open = false; render(); }
           }
         })

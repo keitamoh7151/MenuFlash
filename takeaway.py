@@ -192,9 +192,15 @@ def _clean(value, n):
     return re.sub(r"\s+", " ", (value or "").strip())[:n]
 
 
-def _fail(message, code=400):
+def _fail(message, key=None, code=400, **params):
+    """Refus d'une commande à emporter. `key` : clé de i18n.TRANSLATIONS (REV-28), traduite par le navigateur."""
     if request.headers.get("X-Requested-With") == "fetch":
-        return jsonify({"ok": False, "error": message}), code
+        payload = {"ok": False, "error": message}
+        if key:
+            payload["error_key"] = key
+            if params:
+                payload["error_params"] = params
+        return jsonify(payload), code
     flash(message, "error")
     return safe_back("/")
 
@@ -334,7 +340,7 @@ def init_takeaway(app, *, owner_required, active_restaurant, order_hooks, commit
         # QR code d'une table : toujours sur place, avec le nom de table officiel.
         if table:
             if wants_takeaway:
-                return _fail("Cette commande vient d'une table : elle sera servie sur place.")
+                return _fail("Cette commande vient d'une table : elle sera servie sur place.", "err_tk_table_order")
             data = request.form.to_dict(flat=False)
             data["table_label"] = [table]
             request.form = ImmutableMultiDict(data)
@@ -343,51 +349,53 @@ def init_takeaway(app, *, owner_required, active_restaurant, order_hooks, commit
         # Lien général : uniquement à emporter.
         if not wants_takeaway:
             return _fail("Pour manger sur place, scannez le QR code de votre table "
-                         "ou commandez à la caisse.")
+                         "ou commandez à la caisse.", "err_tk_dine_in")
 
         s = settings_for(restaurant.id)
         if not s or not s.enabled:
-            return _fail("Les commandes à emporter ne sont pas proposées par ce restaurant.")
+            return _fail("Les commandes à emporter ne sont pas proposées par ce restaurant.", "err_tk_disabled")
         if s.paused:
-            return _fail("Les commandes à emporter sont suspendues pour le moment. Réessayez plus tard.")
+            return _fail("Les commandes à emporter sont suspendues pour le moment. Réessayez plus tard.", "err_tk_paused")
 
         name = _clean(request.form.get("customer_name"), 60)
         if len(name) < 2 or not re.fullmatch(r"[^\W\d_]+(?:[ '’\-][^\W\d_]+)*", name, re.UNICODE):
-            return _fail("Indiquez votre prénom (lettres uniquement).")
+            return _fail("Indiquez votre prénom (lettres uniquement).", "tk_err_name")
         phone, err = check_phone(request.form.get("customer_phone"),
                                  request.form.get("customer_phone_country"),
                                  label="Votre téléphone", required=True)
         if err:
-            return _fail(err)
+            return _fail(err, "err_tk_phone")
         email = _clean(request.form.get("customer_email"), 160).lower()
         if email and not EMAIL_RE.match(email):
-            return _fail("L'adresse email n'est pas valide.")
+            return _fail("L'adresse email n'est pas valide.", "err_tk_email")
 
         now = local_now()
         kind = request.form.get("pickup_type", "asap")
         earliest = now + timedelta(minutes=s.prep_minutes)
         if kind == "scheduled":
             if not s.allow_scheduled:
-                return _fail("Le retrait à une heure précise n'est pas proposé.")
+                return _fail("Le retrait à une heure précise n'est pas proposé.", "err_tk_no_scheduled")
             try:
                 pickup = datetime.strptime((request.form.get("pickup_at") or "")[:16], "%Y-%m-%dT%H:%M")
             except ValueError:
-                return _fail("Choisissez une heure de retrait valide.")
+                return _fail("Choisissez une heure de retrait valide.", "err_tk_bad_time")
             if pickup < earliest:
-                return _fail(f"Choisissez une heure au moins {s.prep_minutes} minutes à l'avance.")
+                return _fail(f"Choisissez une heure au moins {s.prep_minutes} minutes à l'avance.",
+                             "err_tk_too_soon", minutes=s.prep_minutes)
             if pickup > now + timedelta(days=MAX_ADVANCE_DAYS):
-                return _fail(f"Vous pouvez commander au maximum {MAX_ADVANCE_DAYS} jours à l'avance.")
+                return _fail(f"Vous pouvez commander au maximum {MAX_ADVANCE_DAYS} jours à l'avance.",
+                             "err_tk_too_far", days=MAX_ADVANCE_DAYS)
         else:
             kind = "asap"
             if not s.allow_asap:
-                return _fail("Le retrait dès que possible n'est pas proposé. Choisissez une heure.")
+                return _fail("Le retrait dès que possible n'est pas proposé. Choisissez une heure.", "err_tk_no_asap")
             pickup = earliest
 
         if not _is_open_at(_opening_intervals(restaurant.id, pickup), pickup):
             if kind == "asap":
                 return _fail("Le restaurant ferme avant que votre commande soit prête. "
-                             "Choisissez une heure de retrait.")
-            return _fail("Le restaurant est fermé à cette heure-là. Choisissez un autre créneau.")
+                             "Choisissez une heure de retrait.", "err_tk_closes_before")
+            return _fail("Le restaurant est fermé à cette heure-là. Choisissez un autre créneau.", "err_tk_closed_then")
 
         start, end = _slot_bounds(pickup, s.slot_minutes)
         used = (db.session.query(TakeawayOrder.order_id)
@@ -396,7 +404,7 @@ def init_takeaway(app, *, owner_required, active_restaurant, order_hooks, commit
                         TakeawayOrder.pickup_at >= start, TakeawayOrder.pickup_at < end,
                         Order.status != "annulee").count())
         if used >= s.max_per_slot:
-            return _fail("Ce créneau est complet. Choisissez une heure un peu plus tard.")
+            return _fail("Ce créneau est complet. Choisissez une heure un peu plus tard.", "err_tk_slot_full")
 
         g.takeaway = {"restaurant": restaurant, "name": name, "phone": phone, "email": email or None,
                       "pickup": pickup.replace(second=0, microsecond=0), "kind": kind}

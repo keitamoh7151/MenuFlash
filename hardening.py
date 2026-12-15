@@ -326,7 +326,8 @@ def _order_access(order_id, read_only):
 def _deny(endpoint):
     if endpoint == "order_status":
         abort(404)
-    return jsonify(ok=False, error="Cette commande n'a pas été passée depuis cet appareil."), 404
+    return jsonify(ok=False, error="Cette commande n'a pas été passée depuis cet appareil.",
+                   error_key="err_not_this_device"), 404
 
 
 def _protect_orders(app):

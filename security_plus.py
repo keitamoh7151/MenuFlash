@@ -945,14 +945,17 @@ def init_security_plus(app, *, limiter, log_audit, owner_required, active_restau
         if qr_id:
             qr = QRCode.query.filter_by(id=qr_id, restaurant_id=r.id).first()
             table = qr.label if qr else table
-        message = None
+        message = key = None
         if pending.count() >= _restaurant_limit(r.id):
+            key = "err_busy_restaurant"
             message = "Le restaurant reçoit beaucoup de commandes en ce moment. Réessayez dans quelques minutes."
         elif (not table and request.form.get("fulfillment") == "takeaway"
               and _takeaway_over_limit(r.id, since)):
+            key = "err_busy_takeaway"
             message = ("Le restaurant a beaucoup de commandes à emporter en attente. "
                        "Réessayez dans quelques minutes.")
         elif table and pending.filter(Order.table_label == table).count() >= _table_limit(r.id):
+            key = "err_busy_table"
             message = ("Plusieurs commandes de votre table attendent déjà d'être prises en charge. "
                        "Patientez un instant ou appelez un serveur.")
         if not message:
@@ -961,8 +964,8 @@ def init_security_plus(app, *, limiter, log_audit, owner_required, active_restau
                   details=f"table={table or '—'} ip={client_ip()}"
                           + (" (à emporter)" if not table else ""))
         if wants_json():
-            return jsonify({"ok": False, "error": message}), 429
-        flash(message, "error")
+            return jsonify({"ok": False, "error": message, "error_key": key}), 429
+        flash(message, "error|" + key)
         return redirect(url_for("public_menu", slug=slug))
 
     @app.errorhandler(429)
@@ -970,7 +973,7 @@ def init_security_plus(app, *, limiter, log_audit, owner_required, active_restau
         message = ("Trop de demandes envoyées en peu de temps. Patientez quelques minutes, "
                    "ou appelez un serveur.")
         if wants_json():
-            return jsonify({"ok": False, "error": message}), 429
+            return jsonify({"ok": False, "error": message, "error_key": "err_too_many_requests"}), 429
         return Response(f"<!doctype html><meta charset='utf-8'><title>Trop de demandes</title>"
                         f"<p style='font-family:sans-serif;max-width:480px;margin:80px auto;text-align:center'>"
                         f"{message}</p>", 429, {"Retry-After": "60"})

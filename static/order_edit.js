@@ -58,6 +58,11 @@
     Object.keys(vars || {}).forEach(function (k) { s = s.split("{" + k + "}").join(vars[k]); });
     return s;
   }
+  // REV-28 : message d'erreur du serveur, traduit via sa clé (app.js) quand c'est possible.
+  function serverError(d, fallback) {
+    if (window.MFErrorText) return window.MFErrorText(d) || fallback;
+    return (d && d.error) || fallback;
+  }
   function pathSlug() {
     var m = location.pathname.match(/^\/m\/([^\/]+)/);
     return m ? decodeURIComponent(m[1]) : null;
@@ -308,11 +313,11 @@
         setTimeout(function () { if (modal) modal.hide(); }, 1800);
       } else if (d.stale || d.last_item || d.refused) {
         applyData(d);
-        setNotice(d.last_item ? t("last") : (d.refused ? d.error : t("stale")), d.refused ? "danger" : "warning");
+        setNotice(d.last_item ? t("last") : (d.refused ? serverError(d, t("error")) : t("stale")), d.refused ? "danger" : "warning");
       } else if (d.__status === 404) {
         setNotice(t("notmine"), "danger");
       } else {
-        setNotice(d.error || t("error"), "danger");
+        setNotice(serverError(d, t("error")), "danger");
       }
       render();
     }).catch(function () {
