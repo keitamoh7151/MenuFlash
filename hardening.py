@@ -231,6 +231,7 @@ def _ensure_schema(app):
                 log.warning("Colonne ajoutée : %s.%s", table, column)
         except Exception:
             log.exception("Mise à jour des colonnes impossible")
+        _ensure_indexes()
         try:
             missing = User.query.filter((User.security_stamp.is_(None)) | (User.security_stamp == "")).all()
             for u in missing:
@@ -240,6 +241,37 @@ def _ensure_schema(app):
         except Exception:
             db.session.rollback()
             log.exception("Tampons de sécurité impossibles à compléter")
+
+
+def _ensure_indexes():
+    """REV-13 : crée les index déclarés dans les modèles qui manquent sur une base EXISTANTE
+    (db.create_all n'ajoute jamais d'index à une table déjà créée).
+
+    Les tables concernées sont petites au stade pilote : la création prend une fraction de seconde
+    (sur PostgreSQL, les écritures de la table attendent pendant ce temps). Une erreur sur un index
+    (deux workers au même instant, doublons) est journalisée sans bloquer le démarrage."""
+    try:
+        insp = sa.inspect(db.engine)
+        tables = set(insp.get_table_names())
+    except Exception:
+        log.exception("Lecture des index impossible")
+        return
+    for table in db.metadata.sorted_tables:
+        if table.name not in tables or not table.indexes:
+            continue
+        try:
+            present = {i["name"] for i in insp.get_indexes(table.name)}
+        except Exception:
+            log.exception("Lecture des index de %s impossible", table.name)
+            continue
+        for index in sorted(table.indexes, key=lambda i: i.name or ""):
+            if not index.name or index.name in present:
+                continue
+            try:
+                index.create(db.engine, checkfirst=True)
+                log.warning("Index ajouté : %s (%s)", index.name, table.name)
+            except Exception:
+                log.exception("Création de l'index %s impossible", index.name)
 
 
 # ==========================================================================

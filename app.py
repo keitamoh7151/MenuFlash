@@ -62,6 +62,7 @@ import qrcode
 from flask import (render_template_string, Flask, render_template, redirect, url_for, request,
                     flash, send_file, abort, jsonify, Response, session, g)
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import selectinload
 from flask_login import (LoginManager, login_user, logout_user,
                           login_required, current_user)
 from flask_wtf import CSRFProtect
@@ -1081,11 +1082,16 @@ def log_menu_change(restaurant_id, user, action, description):
     ))
 
 
-def _order_to_dict(order):
-    from order_refs import client_reference
+def _order_to_dict(order, references=None):
+    """references : {order_id: référence} déjà chargé (REV-12, liste de commandes) ; sinon 1 requête."""
+    from order_refs import client_reference, _owned_ids
+    if references is None:
+        reference = client_reference(order.id)
+    else:                                   # même règle : seulement pour le téléphone qui a commandé
+        reference = references.get(order.id) if order.id in _owned_ids() else None
     return {
         "id": order.id,
-        "reference": client_reference(order.id),
+        "reference": reference,
         "status": order.status,
         "status_label": ORDER_STATUS_LABELS.get(order.status, order.status),
         "editable": order.status == EDITABLE_STATUS,
@@ -1212,6 +1218,7 @@ def public_menu(slug):
 
     categories = (MenuCategory.query
                   .filter_by(restaurant_id=restaurant.id, is_paused=False)
+                  .options(selectinload(MenuCategory.items))      # REV-12 : plats en 1 requête
                   .order_by(MenuCategory.position)
                   .all())
 
@@ -1596,14 +1603,17 @@ def orders_bulk_status(slug):
                   .filter(Order.restaurant_id == restaurant.id,
                           Order.id.in_(ids),
                           Order.created_at >= now - timedelta(hours=CLIENT_ORDER_MAX_AGE_HOURS))
+                  .options(selectinload(Order.items))                 # REV-12
                   .order_by(Order.created_at.asc())
                   .all())
     visible = [o for o in candidates if _is_visible_to_client(o, now)]
     visible_ids = {o.id for o in visible}
+    from order_refs import references_for
+    references = references_for(list(visible_ids))          # REV-12 : toutes les références en 1 requête
     expired_ids = [i for i in ids if i not in visible_ids]
 
     return jsonify({
-        "orders": [_order_to_dict(o) for o in visible],
+        "orders": [_order_to_dict(o, references) for o in visible],
         "expired_ids": expired_ids,
     })
 
@@ -1753,6 +1763,7 @@ def admin_dashboard():
     restaurant = active_restaurant()
     categories = (MenuCategory.query
                   .filter_by(restaurant_id=restaurant.id)
+                  .options(selectinload(MenuCategory.items))      # REV-12 : plats en 1 requête
                   .order_by(MenuCategory.position)
                   .all())
     active_orders_count = Order.query.filter_by(restaurant_id=restaurant.id).filter(
@@ -2254,6 +2265,7 @@ def admin_orders_feed():
     restaurant_id = active_restaurant_id()
     orders = (Order.query.filter_by(restaurant_id=restaurant_id)
               .filter(Order.status.in_(["nouvelle", "en_preparation", "prete"]))
+              .options(selectinload(Order.items))                 # REV-12
               .order_by(Order.created_at.asc()).all())
     now = datetime.utcnow()
     data = [_order_feed_dict(o, now) for o in orders]

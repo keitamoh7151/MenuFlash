@@ -74,7 +74,7 @@ class User(UserMixin, db.Model):
     __tablename__ = "users"
 
     id = db.Column(db.Integer, primary_key=True)
-    restaurant_id = db.Column(db.Integer, db.ForeignKey("restaurants.id"), nullable=False)
+    restaurant_id = db.Column(db.Integer, db.ForeignKey("restaurants.id"), nullable=False, index=True)
     email = db.Column(db.String(120), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
     role = db.Column(db.String(20), default="owner")
@@ -139,7 +139,7 @@ class RestaurantAccess(db.Model):
     __tablename__ = "restaurant_access"
 
     id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
     restaurant_id = db.Column(db.Integer, db.ForeignKey("restaurants.id"), nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -148,7 +148,7 @@ class MenuCategory(db.Model):
     __tablename__ = "menu_categories"
 
     id = db.Column(db.Integer, primary_key=True)
-    restaurant_id = db.Column(db.Integer, db.ForeignKey("restaurants.id"), nullable=False)
+    restaurant_id = db.Column(db.Integer, db.ForeignKey("restaurants.id"), nullable=False, index=True)
     name = db.Column(db.String(80), nullable=False)
     position = db.Column(db.Integer, default=0)
     is_paused = db.Column(db.Boolean, default=False)
@@ -161,8 +161,8 @@ class MenuItem(db.Model):
     __tablename__ = "menu_items"
 
     id = db.Column(db.Integer, primary_key=True)
-    restaurant_id = db.Column(db.Integer, db.ForeignKey("restaurants.id"), nullable=False)
-    category_id = db.Column(db.Integer, db.ForeignKey("menu_categories.id"), nullable=False)
+    restaurant_id = db.Column(db.Integer, db.ForeignKey("restaurants.id"), nullable=False, index=True)
+    category_id = db.Column(db.Integer, db.ForeignKey("menu_categories.id"), nullable=False, index=True)
 
     name = db.Column(db.String(120), nullable=False)
     description = db.Column(db.String(300))
@@ -180,8 +180,8 @@ class MenuItemSuggestion(db.Model):
     __tablename__ = "menu_item_suggestions"
 
     id = db.Column(db.Integer, primary_key=True)
-    restaurant_id = db.Column(db.Integer, db.ForeignKey("restaurants.id"), nullable=False)
-    menu_item_id = db.Column(db.Integer, db.ForeignKey("menu_items.id"), nullable=False)
+    restaurant_id = db.Column(db.Integer, db.ForeignKey("restaurants.id"), nullable=False, index=True)
+    menu_item_id = db.Column(db.Integer, db.ForeignKey("menu_items.id"), nullable=False, index=True)
     suggested_item_id = db.Column(db.Integer, db.ForeignKey("menu_items.id"), nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -190,7 +190,7 @@ class QRCode(db.Model):
     __tablename__ = "qr_codes"
 
     id = db.Column(db.Integer, primary_key=True)
-    restaurant_id = db.Column(db.Integer, db.ForeignKey("restaurants.id"), nullable=False)
+    restaurant_id = db.Column(db.Integer, db.ForeignKey("restaurants.id"), nullable=False, index=True)
     label = db.Column(db.String(50), default="Menu principal")
     scan_count = db.Column(db.Integer, default=0)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -231,6 +231,9 @@ class Order(db.Model):
     items = db.relationship("OrderItem", backref="order", lazy=True,
                              cascade="all, delete-orphan")
 
+    # REV-13 : requête la plus fréquente (écran cuisine, compteurs) : restaurant + statut + date.
+    __table_args__ = (db.Index("ix_orders_restaurant_status_created", "restaurant_id", "status", "created_at"),)
+
     @property
     def total(self):
         return sum(item.item_price * item.quantity for item in self.items)
@@ -260,7 +263,7 @@ class OrderItem(db.Model):
     __tablename__ = "order_items"
 
     id = db.Column(db.Integer, primary_key=True)
-    order_id = db.Column(db.Integer, db.ForeignKey("orders.id"), nullable=False)
+    order_id = db.Column(db.Integer, db.ForeignKey("orders.id"), nullable=False, index=True)
     menu_item_id = db.Column(db.Integer, db.ForeignKey("menu_items.id"), nullable=True)
     item_name = db.Column(db.String(120), nullable=False)
     item_price = db.Column(db.Integer, nullable=False)
@@ -272,7 +275,7 @@ class DishReview(db.Model):
     __tablename__ = "dish_reviews"
 
     id = db.Column(db.Integer, primary_key=True)
-    restaurant_id = db.Column(db.Integer, db.ForeignKey("restaurants.id"), nullable=False)
+    restaurant_id = db.Column(db.Integer, db.ForeignKey("restaurants.id"), nullable=False, index=True)
     order_id = db.Column(db.Integer, db.ForeignKey("orders.id"), nullable=False)
     menu_item_id = db.Column(db.Integer, db.ForeignKey("menu_items.id"), nullable=True)
     item_name = db.Column(db.String(120), nullable=False)
@@ -301,4 +304,7 @@ class AuditLog(db.Model):
     success = db.Column(db.Boolean, default=True, nullable=False)
     ip_address = db.Column(db.String(64), nullable=True)
     details = db.Column(db.String(300), nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+    # REV-13 : journal d'un restaurant, du plus récent au plus ancien.
+    __table_args__ = (db.Index("ix_audit_logs_restaurant_created", "restaurant_id", "created_at"),)

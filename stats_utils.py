@@ -17,13 +17,13 @@ def _period_bounds(now=None):
 
 
 def _period_stats(restaurant_id, start):
-    orders = Order.query.filter(
-        Order.restaurant_id == restaurant_id,
-        Order.status != "annulee",
-        Order.created_at >= start,
-    ).all()
-    revenue = sum(o.total for o in orders)
-    count = len(orders)
+    # REV-12 : calcul en SQL (2 requêtes), au lieu de charger chaque commande puis ses plats.
+    period = (Order.restaurant_id == restaurant_id, Order.status != "annulee", Order.created_at >= start)
+    count = db.session.query(db.func.count(Order.id)).filter(*period).scalar() or 0
+    revenue = (db.session.query(db.func.coalesce(db.func.sum(OrderItem.item_price * OrderItem.quantity), 0))
+               .join(Order, Order.id == OrderItem.order_id)
+               .filter(*period).scalar()) or 0
+    revenue = int(revenue)
     avg = (revenue / count) if count else 0
     return {"revenue": revenue, "count": count, "avg": round(avg)}
 
@@ -48,12 +48,12 @@ def top_selling_items(restaurant_id, days=30, limit=5):
 
 def peak_hours(restaurant_id, days=30):
     since = datetime.utcnow() - timedelta(days=days)
-    orders = Order.query.filter(
+    created = db.session.query(Order.created_at).filter(          # REV-12 : la date seulement
         Order.restaurant_id == restaurant_id,
         Order.status != "annulee",
         Order.created_at >= since,
     ).all()
-    counter = Counter(o.created_at.hour for o in orders)
+    counter = Counter(c.hour for (c,) in created if c)
     return [{"hour": h, "count": counter.get(h, 0)} for h in range(24)]
 
 

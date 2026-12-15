@@ -36,6 +36,8 @@ from datetime import datetime, timedelta
 from flask import jsonify, request, abort
 from flask_login import login_required, current_user
 
+from sqlalchemy.orm import selectinload
+
 from models import db, Order, DEFAULT_PREP_MINUTES
 from order_refs import references_for
 
@@ -169,6 +171,7 @@ def init_orders_board(app, *, active_restaurant, log_audit=None):
         now = datetime.utcnow()
         orders = (Order.query
                   .filter(Order.restaurant_id == r.id, Order.status.in_(ACTIVE_STATUSES))
+                  .options(selectinload(Order.items))           # REV-12 : plats en 1 requête
                   .order_by(Order.created_at.asc())
                   .limit(300).all())
         extra = extras_for(orders, now)
@@ -212,7 +215,8 @@ def init_orders_board(app, *, active_restaurant, log_audit=None):
         total = q.count()
         pages = max(1, (total + HISTORY_PAGE_SIZE - 1) // HISTORY_PAGE_SIZE)
         page = min(page, pages)
-        rows = (q.order_by(Order.updated_at.desc(), Order.id.desc())
+        rows = (q.options(selectinload(Order.items))             # REV-12
+                .order_by(Order.updated_at.desc(), Order.id.desc())
                 .offset((page - 1) * HISTORY_PAGE_SIZE).limit(HISTORY_PAGE_SIZE).all())
         extra = extras_for(rows, now)
         return _json({

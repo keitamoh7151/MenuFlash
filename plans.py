@@ -258,7 +258,9 @@ def init_plans(app, *, super_admin_required, active_restaurant, log_audit=None):
         writer = safe_writer(output, delimiter=";")
         writer.writerow(["Commande", "Date UTC", "Statut", "Table / retrait", "Total",
                          "Devise", "Articles", "Notes"])
+        from sqlalchemy.orm import selectinload
         orders = (Order.query.filter_by(restaurant_id=restaurant.id)
+                  .options(selectinload(Order.items))           # REV-12 : plats en quelques requêtes
                   .order_by(Order.created_at.desc()).limit(10000).all())
         for order in orders:
             items = " | ".join(f"{it.quantity} x {it.item_name}" for it in order.items)
