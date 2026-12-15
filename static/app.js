@@ -563,6 +563,15 @@
       if (spinnerEl) spinnerEl.classList.toggle("d-none", !busy);
     }
 
+    // REV-02 : jeton d'envoi du panier, gardé jusqu'au succès. Si la réponse se perd (réseau mobile)
+    // et que le client renvoie, le serveur reconnaît le jeton et renvoie la commande déjà créée.
+    var orderClientToken = null;
+    function newClientToken() {
+      var bytes = new Uint8Array(16);
+      (window.crypto || window.msCrypto).getRandomValues(bytes);
+      return Array.prototype.map.call(bytes, function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+    }
+
     // Envoie la commande. Renvoie une promesse { ok, error, handled }.
     // Dans le parcours « à emporter », les erreurs sont affichées dans la fenêtre.
     function sendOrder() {
@@ -570,11 +579,16 @@
       var targetUrl = addModeOrderId
         ? "/m/" + slug + "/commande/" + addModeOrderId + "/ajouter"
         : form.action;
+      var body = new FormData(form);
+      if (!addModeOrderId) {
+        if (!orderClientToken) orderClientToken = newClientToken();
+        body.set("client_token", orderClientToken);
+      }
 
       return fetch(targetUrl, {
         method: "POST",
         headers: { "X-Requested-With": "fetch" },
-        body: new FormData(form)
+        body: body
       })
         .then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); })
         .then(function (res) {
@@ -598,6 +612,7 @@
             showToast("Plats ajoutés à la commande #" + data.id + ".", false);
             exitAddMode();
           } else {
+            orderClientToken = null;                     // panier suivant = nouveau jeton
             addStoredId(data.id);
             resetCart();
             if (takeaway && data.detail_url) {

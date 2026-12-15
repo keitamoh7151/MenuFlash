@@ -293,13 +293,23 @@
       if (busy[o.id]) return;
       busy[o.id] = true;
       var target = kind === "cancel" ? root.dataset.cancelUrl : root.dataset.advanceUrl;
-      fetch(url(target, o.id), { method: "POST", headers: { "X-Requested-With": "fetch" } })
-        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      // REV-01 : le serveur n'agit que si la commande a encore le statut affiché sur CET écran.
+      var body = new URLSearchParams();
+      body.set("expected", o.status);
+      fetch(url(target, o.id), { method: "POST", headers: { "X-Requested-With": "fetch" }, body: body })
+        .then(function (r) {
+          if (r.status === 409) return r.json().then(function (d) { var e = new Error("stale"); e.message409 = d && d.error; throw e; });
+          if (!r.ok) throw new Error(r.status);
+          return r.json();
+        })
         .then(function () {
           if (kind === "cancel") toast("Commande de " + o.table + " annulée.", false);
           else if (o.status === "prete") toast(o.table + " : commande servie.", false);
         })
-        .catch(function () { toast("Action impossible. Vérifiez votre connexion.", true); })
+        .catch(function (e) {
+          if (e && e.message === "stale") toast(e.message409 || "Commande déjà mise à jour depuis un autre écran.", true);
+          else toast("Action impossible. Vérifiez votre connexion.", true);
+        })
         .finally(function () { delete busy[o.id]; delete confirmCancel[o.id]; refresh(); });
     }
 

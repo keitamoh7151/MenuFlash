@@ -85,8 +85,13 @@ def get_reference(order_id):
     return row.reference if row else None
 
 
-def ensure_reference(order):
-    """Renvoie la référence de la commande, en la créant si besoin."""
+def ensure_reference(order, commit=True):
+    """Renvoie la référence de la commande, en la créant si besoin.
+
+    commit=False (REV-05, création d'une commande) : la référence est seulement ajoutée à la
+    transaction en cours, validée avec la commande. Une collision (tirage identique au même instant,
+    improbable) fait alors échouer la commande entière, qui peut être renvoyée sans doublon.
+    """
     existing = db.session.get(OrderReference, order.id)
     if existing:
         return existing.reference
@@ -99,6 +104,9 @@ def ensure_reference(order):
             continue
         db.session.add(OrderReference(order_id=order.id, restaurant_id=order.restaurant_id,
                                       reference=ref, pickup_code=code))
+        if not commit:
+            db.session.flush()
+            return ref
         try:
             db.session.commit()
             return ref
@@ -163,13 +171,11 @@ def init_order_refs(app, *, order_hooks):
             log.exception("Création de la table order_references impossible")
 
     def _on_order_created(order):
+        # REV-05 : appelé DANS la transaction de la commande (aucun commit ici). Une erreur remonte
+        # à place_order, qui annule toute la commande.
         g._mf_owned_new = order.id
         g._mf_owned = None
-        try:
-            ensure_reference(order)
-        except Exception:
-            db.session.rollback()
-            log.exception("Référence de commande impossible (commande %s)", order.id)
+        ensure_reference(order, commit=False)
 
     # Doit passer AVANT le module « à emporter », qui utilise la référence.
     order_hooks.insert(0, _on_order_created)

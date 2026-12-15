@@ -242,6 +242,20 @@ class Order(db.Model):
         return max((it.prep_minutes or DEFAULT_PREP_MINUTES) for it in self.items)
 
 
+class OrderSubmission(db.Model):
+    """REV-02 : jeton d'envoi d'un panier. Un même jeton (nouvel essai après une réponse perdue)
+    renvoie la commande déjà créée au lieu d'en créer une seconde."""
+    __tablename__ = "order_submissions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    restaurant_id = db.Column(db.Integer, nullable=False)
+    client_token = db.Column(db.String(64), nullable=False)
+    order_id = db.Column(db.Integer, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    __table_args__ = (db.UniqueConstraint("restaurant_id", "client_token", name="uq_order_submission_token"),)
+
+
 class OrderItem(db.Model):
     __tablename__ = "order_items"
 

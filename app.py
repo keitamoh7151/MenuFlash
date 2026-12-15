@@ -60,7 +60,8 @@ from functools import wraps
 
 import qrcode
 from flask import (render_template_string, Flask, render_template, redirect, url_for, request,
-                    flash, send_file, abort, jsonify, Response, session)
+                    flash, send_file, abort, jsonify, Response, session, g)
+from sqlalchemy.exc import IntegrityError
 from flask_login import (LoginManager, login_user, logout_user,
                           login_required, current_user)
 from flask_wtf import CSRFProtect
@@ -72,7 +73,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from models import (db, Restaurant, User, MenuCategory, MenuItem, QRCode,
                      SubscriptionPayment, Order, OrderItem, DishReview, MenuChangeLog,
-                     AuditLog, RestaurantAccess, MenuItemSuggestion,
+                     AuditLog, RestaurantAccess, MenuItemSuggestion, OrderSubmission,
                      THEME_PRESETS, DEFAULT_THEME, DEFAULT_PREP_MINUTES,
                      TRIAL_DAYS, MAX_FAILED_LOGIN_ATTEMPTS, LOCKOUT_DURATION_MINUTES)
 from pdf_utils import make_table_tent_pdf
@@ -1044,6 +1045,33 @@ def next_order_status(current_status):
     return current_status
 
 
+ACTIVE_ORDER_STATUSES = ("nouvelle", "en_preparation", "prete")
+STALE_ORDER_MESSAGE = "Cette commande a déjà été mise à jour depuis un autre écran."
+
+
+def _transition_order(order_id, restaurant_id, from_statuses, to_status, **extra):
+    """REV-01 : change le statut SEULEMENT s'il est encore l'un de from_statuses au moment de l'écriture.
+
+    Une seule requête UPDATE … WHERE status IN (…) : si un autre écran (ou le client) a modifié la
+    commande entre la lecture et l'écriture, aucune ligne ne change et la fonction renvoie False.
+    Fonctionne de la même façon sur PostgreSQL et SQLite. N'effectue pas de commit.
+    """
+    values = {"status": to_status, "updated_at": datetime.utcnow()}
+    values.update(extra)
+    changed = (Order.query
+               .filter(Order.id == order_id, Order.restaurant_id == restaurant_id,
+                       Order.status.in_(list(from_statuses)))
+               .update(values, synchronize_session=False))
+    return changed == 1
+
+
+def _current_status(order_id):
+    """Statut relu en base après un refus (la session a été annulée)."""
+    db.session.rollback()
+    order = db.session.get(Order, order_id)
+    return order.status if order else None
+
+
 def log_menu_change(restaurant_id, user, action, description):
     db.session.add(MenuChangeLog(
         restaurant_id=restaurant_id,
@@ -1311,9 +1339,49 @@ def table_qrcode_pdf(slug, qr_id):
 # --------------------------------------------------------------------------
 # Commande en ligne (côté client) — pas de paiement en ligne.
 # --------------------------------------------------------------------------
-# Fonctions appelées juste après la création d'une commande (avant la notification
-# cuisine). Utilisé par takeaway.py pour marquer les commandes à emporter.
+# REV-05 : fonctions appelées juste après la création d'une commande, DANS la même transaction
+# (après flush, avant l'unique commit). Elles ne doivent JAMAIS valider elles-mêmes : en cas
+# d'erreur, la commande entière est annulée (aucune commande orpheline en cuisine).
+# Utilisé par order_refs.py (référence) et takeaway.py (client « à emporter »).
 ORDER_CREATED_HOOKS = []
+# Fonctions appelées APRÈS le commit, pour les effets externes (emails). Une erreur y est
+# journalisée mais n'annule pas la commande, déjà enregistrée.
+ORDER_COMMITTED_HOOKS = []
+
+ORDER_SAVE_FAILED_MESSAGE = "La commande n'a pas pu être enregistrée. Réessayez dans un instant."
+CLIENT_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
+
+
+def _client_token():
+    """REV-02 : jeton d'envoi du panier, fourni par le navigateur (champ client_token)."""
+    raw = (request.form.get("client_token") or "").strip()
+    return raw if CLIENT_TOKEN_RE.match(raw) else None
+
+
+def _submitted_order(restaurant_id, token):
+    """Commande déjà créée avec ce jeton dans ce restaurant, ou None."""
+    row = OrderSubmission.query.filter_by(restaurant_id=restaurant_id, client_token=token).first()
+    if row is None:
+        return None
+    order = db.session.get(Order, row.order_id)
+    return order if order is not None and order.restaurant_id == restaurant_id else None
+
+
+def _placed_order_response(slug, order, wants_json):
+    if wants_json:
+        data = _order_to_dict(order)
+        data["ok"] = True
+        data["detail_url"] = url_for("order_status", slug=slug, order_id=order.id)
+        return jsonify(data)
+    return redirect(url_for("order_status", slug=slug, order_id=order.id))
+
+
+def _replay_response(slug, order, wants_json):
+    """Nouvel essai d'un panier déjà enregistré : on renvoie la commande existante (et on la
+    rattache à ce téléphone, car la première réponse a pu se perdre)."""
+    g._mf_owned_new = order.id
+    g._mf_owned = None
+    return _placed_order_response(slug, order, wants_json)
 
 
 @app.route("/m/<slug>/commande", methods=["POST"])
@@ -1358,20 +1426,39 @@ def place_order(slug):
             quantity=qty,
             prep_minutes=menu_item.prep_minutes or DEFAULT_PREP_MINUTES,
         ))
-    db.session.commit()
 
-    for _hook in ORDER_CREATED_HOOKS:
-        _hook(order)
+    token = _client_token()
+    if token:
+        db.session.add(OrderSubmission(restaurant_id=restaurant.id, client_token=token, order_id=order.id))
+
+    # REV-05 : commande, lignes, jeton, référence et données « à emporter » : UN seul commit.
+    try:
+        for _hook in ORDER_CREATED_HOOKS:
+            _hook(order)
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        g._mf_owned_new = None                   # rien n'a été créé : rien à retenir sur ce téléphone
+        g._mf_owned = None
+        if token and isinstance(exc, IntegrityError):
+            existing = _submitted_order(restaurant.id, token)   # REV-02 : même panier envoyé deux fois en même temps
+            if existing is not None:
+                return _replay_response(slug, existing, wants_json)
+        logger.exception("Commande non enregistrée (restaurant %s)", restaurant.id)
+        if wants_json:
+            return jsonify({"ok": False, "error": ORDER_SAVE_FAILED_MESSAGE}), 500
+        flash(ORDER_SAVE_FAILED_MESSAGE, "error")
+        return redirect(url_for("public_menu", slug=slug))
+
+    for _hook in ORDER_COMMITTED_HOOKS:
+        try:
+            _hook(order)
+        except Exception:
+            db.session.rollback()
+            logger.exception("Traitement après commande impossible (commande %s)", order.id)
 
     realtime.publish(restaurant.id, "new_order", _order_feed_dict(order))
-
-    if wants_json:
-        data = _order_to_dict(order)
-        data["ok"] = True
-        data["detail_url"] = url_for("order_status", slug=slug, order_id=order.id)
-        return jsonify(data)
-
-    return redirect(url_for("order_status", slug=slug, order_id=order.id))
+    return _placed_order_response(slug, order, wants_json)
 
 
 @app.route("/m/<slug>/commande/<int:order_id>/ajouter", methods=["POST"])
@@ -1405,6 +1492,18 @@ def add_to_order(slug, order_id):
             quantity=qty,
             prep_minutes=menu_item.prep_minutes or DEFAULT_PREP_MINUTES,
         ))
+    # REV-01 : la commande doit être ENCORE « nouvelle » au moment d'écrire (la cuisine a pu
+    # commencer pendant ce temps) ; sinon les plats ne sont pas ajoutés.
+    if not _transition_order(order.id, restaurant.id, [EDITABLE_STATUS], EDITABLE_STATUS):
+        status = _current_status(order.id)
+        return jsonify({
+            "ok": False,
+            "error": "Cette commande est déjà en préparation et ne peut plus être modifiée. "
+                     "Vous pouvez envoyer les plats supplémentaires en tant que nouvelle commande.",
+            "locked": True,
+            "status": status,
+            "status_label": ORDER_STATUS_LABELS.get(status, status),
+        }), 409
     db.session.commit()
 
     realtime.publish(restaurant.id, "order_updated", _order_feed_dict(order))
@@ -1428,9 +1527,18 @@ def cancel_order_by_client(slug, order_id):
             "status_label": ORDER_STATUS_LABELS.get(order.status, order.status),
         }), 409
 
-    order.status = "annulee"
-    order.cancelled_by = "client"
+    # REV-01 : annulée seulement si elle est ENCORE « nouvelle » au moment d'écrire.
+    if not _transition_order(order.id, restaurant.id, [EDITABLE_STATUS], "annulee", cancelled_by="client"):
+        status = _current_status(order.id)
+        return jsonify({
+            "ok": False,
+            "error": "Cette commande est déjà en préparation et ne peut plus être annulée.",
+            "locked": True,
+            "status": status,
+            "status_label": ORDER_STATUS_LABELS.get(status, status),
+        }), 409
     db.session.commit()
+    order = db.session.get(Order, order_id)
 
     realtime.publish(restaurant.id, "order_cancelled", _order_feed_dict(order))
 
@@ -2198,10 +2306,22 @@ def admin_order_advance(order_id):
     restaurant_id = active_restaurant_id()
     order = Order.query.filter_by(
         id=order_id, restaurant_id=restaurant_id).first_or_404()
-    order.status = next_order_status(order.status)
+    wants_json = request.headers.get("X-Requested-With") == "fetch"
+    current = order.status
+    # REV-01 : « expected » = statut affiché sur l'écran qui a cliqué (facultatif). S'il ne correspond
+    # plus (double clic, autre écran), on ne fait rien : jamais deux étapes pour un seul geste.
+    expected = (request.form.get("expected") or "").strip()
+    target = next_order_status(current)
+    if (expected and expected != current) or target == current \
+            or not _transition_order(order.id, restaurant_id, [current], target):
+        status = _current_status(order_id)
+        if wants_json:
+            return jsonify({"ok": False, "stale": True, "error": STALE_ORDER_MESSAGE, "status": status}), 409
+        flash(STALE_ORDER_MESSAGE, "error")
+        return redirect(url_for("admin_orders"))
     db.session.commit()
-    if request.headers.get("X-Requested-With") == "fetch":
-        return jsonify({"ok": True, "status": order.status})
+    if wants_json:
+        return jsonify({"ok": True, "status": target})
     return redirect(url_for("admin_orders"))
 
 
@@ -2211,10 +2331,18 @@ def admin_order_cancel(order_id):
     restaurant_id = active_restaurant_id()
     order = Order.query.filter_by(
         id=order_id, restaurant_id=restaurant_id).first_or_404()
-    order.status = "annulee"
-    order.cancelled_by = "restaurant"
+    wants_json = request.headers.get("X-Requested-With") == "fetch"
+    # REV-03 : une commande déjà servie (ou annulée) ne s'annule plus. REV-01 : vérifié au moment d'écrire.
+    if not _transition_order(order.id, restaurant_id, ACTIVE_ORDER_STATUSES, "annulee",
+                             cancelled_by="restaurant"):
+        status = _current_status(order_id)
+        message = "Cette commande ne peut plus être annulée (déjà servie ou annulée)."
+        if wants_json:
+            return jsonify({"ok": False, "stale": True, "error": message, "status": status}), 409
+        flash(message, "error")
+        return redirect(url_for("admin_orders"))
     db.session.commit()
-    if request.headers.get("X-Requested-With") == "fetch":
+    if wants_json:
         return jsonify({"ok": True})
     return redirect(url_for("admin_orders"))
 
@@ -2309,7 +2437,7 @@ init_order_refs(app, order_hooks=ORDER_CREATED_HOOKS)
 
 from takeaway import init_takeaway
 init_takeaway(app, owner_required=owner_required, active_restaurant=active_restaurant,
-              order_hooks=ORDER_CREATED_HOOKS)
+              order_hooks=ORDER_CREATED_HOOKS, committed_hooks=ORDER_COMMITTED_HOOKS)
 
 from plans import init_plans
 init_plans(app, super_admin_required=super_admin_required,
@@ -2381,6 +2509,33 @@ turnstile_guard.init(app, log_audit=log_audit, client_ip=get_client_ip)
 
 import qr_access_guard                           # audit IDOR-01 : QR de table réservés au gérant
 qr_access_guard.init(app, log_audit=log_audit)
+
+
+# REV-02 : nouvel essai d'un panier DÉJÀ enregistré (même client_token). Placé AVANT tous les autres
+# contrôles (Turnstile, limites par table, créneau…) : le jeton Turnstile ne sert qu'une fois et la
+# commande déjà créée compte dans les limites, ils refuseraient donc à tort ce nouvel essai.
+# Le jeton CSRF est vérifié ici explicitement, puisque ce contrôle passe avant celui de Flask-WTF.
+def _order_replay_guard():
+    if request.endpoint != "place_order" or request.method != "POST":
+        return None
+    token = _client_token()
+    if not token:
+        return None
+    slug = (request.view_args or {}).get("slug")
+    try:
+        restaurant = Restaurant.query.filter_by(slug=slug, is_active=True).first() if slug else None
+        existing = _submitted_order(restaurant.id, token) if restaurant is not None else None
+    except Exception:
+        db.session.rollback()
+        logger.exception("Vérification du jeton de commande impossible")
+        return None
+    if existing is None:
+        return None
+    csrf.protect()
+    return _replay_response(slug, existing, request.headers.get("X-Requested-With") == "fetch")
+
+
+app.before_request_funcs.setdefault(None, []).insert(0, _order_replay_guard)
 
 
 # Audit lot 3 : valeur numérique hors limites envoyée par un formulaire -> réponse 400 propre.

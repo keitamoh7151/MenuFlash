@@ -31,6 +31,7 @@ isolation par restaurant.
 import logging
 import re
 import secrets
+import threading
 from collections import Counter
 from datetime import datetime, time as dtime, timedelta
 
@@ -103,6 +104,28 @@ def _customer_email_allowed(address):
         cap = 150
     return (email_budget.allow("cust", address, 6, 86400)
             and email_budget.allow("cust-all", "plateforme", cap, 86400))
+
+
+def _send_in_background(app, order_id, flag, to, subject, body):
+    """REV-06 : l'email part dans un thread ; la requête (client ou cuisine) n'attend pas le service
+    d'envoi. Le résultat est ensuite enregistré dans takeaway_orders.<flag> (confirmation_sent / ready_sent).
+    send_transactional_email est lu au moment de l'envoi (remplaçable dans les tests)."""
+    def run():
+        with app.app_context():
+            ok = False
+            try:
+                ok = bool(send_transactional_email(app, to, subject, body))
+            except Exception:
+                log.exception("Email « %s » impossible (commande %s)", flag, order_id)
+            try:
+                TakeawayOrder.query.filter_by(order_id=order_id).update({flag: ok}, synchronize_session=False)
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+                log.exception("Suivi de l'email « %s » impossible (commande %s)", flag, order_id)
+            finally:
+                db.session.remove()
+    threading.Thread(target=run, name="menuflash-email", daemon=True).start()
 
 
 def resolve_table(restaurant_id, qr_id=None, label=None):
@@ -182,7 +205,7 @@ def _slot_bounds(pickup, slot_minutes):
     return start, start + timedelta(minutes=slot_minutes)
 
 
-def init_takeaway(app, *, owner_required, active_restaurant, order_hooks):
+def init_takeaway(app, *, owner_required, active_restaurant, order_hooks, committed_hooks):
     with app.app_context():
         for model in (TakeawaySettings, TakeawayOrder):
             try:
@@ -382,38 +405,41 @@ def init_takeaway(app, *, owner_required, active_restaurant, order_hooks):
     app.view_functions["place_order"] = place_order
 
     # ------------------------------------------------------------------
-    # Juste après la création : marquage, jeton, email (avant la notif cuisine)
+    # Création de la commande : marquage et jeton DANS la même transaction (REV-05),
+    # puis email de confirmation après le commit, en arrière-plan (REV-06).
     # ------------------------------------------------------------------
     def on_order_created(order):
         data = getattr(g, "takeaway", None)
         if not data or data["restaurant"].id != order.restaurant_id:
             return
         order.table_label = f"À emporter · {data['name']}"[:50]
-        row = TakeawayOrder(order_id=order.id, restaurant_id=order.restaurant_id,
-                            public_token=secrets.token_urlsafe(32), customer_name=data["name"],
-                            customer_phone=data["phone"], customer_email=data["email"],
-                            pickup_at=data["pickup"], pickup_type=data["kind"])
-        db.session.add(row)
-        db.session.commit()
-        ref = ensure_reference(order) or f"#{order.id}"
-        if data["email"] and _customer_email_allowed(data["email"]):
-            try:
-                link = url_for("order_status", slug=data["restaurant"].slug, order_id=order.id, _external=True)
-                quand = "dès que possible" if data["kind"] == "asap" else f"{data['pickup']:%d/%m/%Y à %H:%M}"
-                row.confirmation_sent = send_transactional_email(
-                    app, data["email"], f"Commande {ref} confirmée - {data['restaurant'].name}",
-                    f"Bonjour {data['name']},\n\nVotre commande {ref} chez {data['restaurant'].name} "
-                    f"est bien reçue.\nRetrait : {quand} (environ {data['pickup']:%H:%M}).\n"
-                    + (f"Code de retrait : {ref[-3:]} (les 3 derniers caractères du numéro).\n"
-                       if not ref.startswith("#") else "") +
-                    f"Paiement au retrait.\n\nSuivez votre commande : {link}\n"
-                    f"Vous pouvez l'annuler tant que la préparation n'a pas commencé.\n")
-                db.session.commit()
-            except Exception:
-                db.session.rollback()
-                log.exception("Email de confirmation à emporter impossible")
+        db.session.add(TakeawayOrder(order_id=order.id, restaurant_id=order.restaurant_id,
+                                     public_token=secrets.token_urlsafe(32), customer_name=data["name"],
+                                     customer_phone=data["phone"], customer_email=data["email"],
+                                     pickup_at=data["pickup"], pickup_type=data["kind"]))
+        db.session.flush()                       # pas de commit : place_order valide tout en une fois
+
+    def after_order_committed(order):
+        data = getattr(g, "takeaway", None)
+        if not data or data["restaurant"].id != order.restaurant_id:
+            return
+        if not data["email"] or not _customer_email_allowed(data["email"]):
+            return
+        ref = get_reference(order.id) or f"#{order.id}"
+        link = url_for("order_status", slug=data["restaurant"].slug, order_id=order.id, _external=True)
+        quand = "dès que possible" if data["kind"] == "asap" else f"{data['pickup']:%d/%m/%Y à %H:%M}"
+        _send_in_background(
+            app, order.id, "confirmation_sent", data["email"],
+            f"Commande {ref} confirmée - {data['restaurant'].name}",
+            f"Bonjour {data['name']},\n\nVotre commande {ref} chez {data['restaurant'].name} "
+            f"est bien reçue.\nRetrait : {quand} (environ {data['pickup']:%H:%M}).\n"
+            + (f"Code de retrait : {ref[-3:]} (les 3 derniers caractères du numéro).\n"
+               if not ref.startswith("#") else "") +
+            f"Paiement au retrait.\n\nSuivez votre commande : {link}\n"
+            f"Vous pouvez l'annuler tant que la préparation n'a pas commencé.\n")
 
     order_hooks.append(on_order_created)
+    committed_hooks.append(after_order_committed)
 
     # ------------------------------------------------------------------
     # Email « votre commande est prête »
@@ -427,15 +453,22 @@ def init_takeaway(app, *, owner_required, active_restaurant, order_hooks):
             o = db.session.get(Order, order_id)
             if t and o and o.status == "prete" and t.customer_email and not t.ready_sent \
                     and _customer_email_allowed(t.customer_email):
-                ref = get_reference(o.id) or f"#{o.id}"
-                t.ready_sent = send_transactional_email(
-                    app, t.customer_email, f"Commande {ref} prête - {o.restaurant.name}",
-                    f"Bonjour {t.customer_name},\n\nVotre commande {ref} est prête : "
-                    f"vous pouvez venir la récupérer chez {o.restaurant.name}.\n"
-                    + (f"Paiement au retrait. Au comptoir, donnez votre code de retrait {ref[-3:]} "
-                       f"ou le numéro complet {ref}.\n" if not ref.startswith("#")
-                       else f"Paiement au retrait. Donnez la référence {ref}.\n"))
+                # REV-06 : l'email est « réservé » avant l'envoi (une seule fois, même si deux écrans
+                # cliquent), puis part en arrière-plan ; la cuisine n'attend pas le service d'envoi.
+                claimed = (TakeawayOrder.query
+                           .filter(TakeawayOrder.order_id == order_id,
+                                   (TakeawayOrder.ready_sent.is_(False)) | (TakeawayOrder.ready_sent.is_(None)))
+                           .update({"ready_sent": True}, synchronize_session=False))
                 db.session.commit()
+                if claimed == 1:
+                    ref = get_reference(o.id) or f"#{o.id}"
+                    _send_in_background(
+                        app, o.id, "ready_sent", t.customer_email, f"Commande {ref} prête - {o.restaurant.name}",
+                        f"Bonjour {t.customer_name},\n\nVotre commande {ref} est prête : "
+                        f"vous pouvez venir la récupérer chez {o.restaurant.name}.\n"
+                        + (f"Paiement au retrait. Au comptoir, donnez votre code de retrait {ref[-3:]} "
+                           f"ou le numéro complet {ref}.\n" if not ref.startswith("#")
+                           else f"Paiement au retrait. Donnez la référence {ref}.\n"))
         except Exception:
             db.session.rollback()
             log.exception("Email « commande prête » impossible")
