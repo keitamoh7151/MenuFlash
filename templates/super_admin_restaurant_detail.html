@@ -265,6 +265,7 @@
     <form method="post" action="{{ url_for('super_admin_record_payment', restaurant_id=r.id) }}" class="modal-content" id="sa-payment-form"
           data-price-basic="{{ price_basic }}" data-price-pro="{{ price_pro }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="payment_token" value="{{ payment_token }}">
       <div class="modal-header border-0"><h5 class="modal-title" id="sa-payment-modal-title">Paiement — {{ r.name }}</h5>
         <button aria-label="Fermer" type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
       <div class="modal-body"><div class="row g-2">

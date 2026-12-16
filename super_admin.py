@@ -39,11 +39,13 @@ import os
 import time
 import traceback
 import re
+import secrets
 from datetime import datetime, timedelta
 
 from flask import (render_template, redirect, url_for, request, flash, abort,
                    Response, send_file, session, got_request_exception)
 from flask_login import current_user
+from sqlalchemy.exc import IntegrityError
 
 from models import (db, Restaurant, User, MenuCategory, MenuItem, QRCode,
                     SubscriptionPayment, Order, OrderItem, DishReview,
@@ -54,6 +56,7 @@ logger = logging.getLogger("menuflash.superadmin")
 
 PLATFORM_SLUG = "menuflash-admin"          # restaurant technique du super-admin
 APP_STARTED_AT = datetime.utcnow()
+_LAST_TEST_EMAIL = {}                      # REV-38 : user_id -> heure du dernier email de test (anti-rafale)
 ACTIVE_STATUSES = ("nouvelle", "en_preparation", "prete")
 
 DEFAULT_SETTINGS = {
@@ -141,7 +144,18 @@ class AppError(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
 
 
-_NEW_TABLES = [PlatformSetting, RestaurantAdminMeta, AdminNote, PromoCode, Announcement, AppError]
+class PaymentFormToken(db.Model):
+    """REV-40 : jeton à usage unique du formulaire « Paiement ». Unique en base : un double clic
+    (ou un renvoi du formulaire) ne peut ni enregistrer deux paiements, ni prolonger deux fois."""
+    __tablename__ = "subscription_payment_tokens"
+    id = db.Column(db.Integer, primary_key=True)
+    token = db.Column(db.String(64), nullable=False, unique=True)
+    restaurant_id = db.Column(db.Integer, nullable=False, index=True)   # sans clé étrangère, comme qr_access
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+_NEW_TABLES = [PlatformSetting, RestaurantAdminMeta, AdminNote, PromoCode, Announcement, AppError,
+               PaymentFormToken]
 
 
 # ==========================================================================
@@ -571,6 +585,7 @@ def init_super_admin(app, *, log_audit, send_password_reset_email, super_admin_r
             linked=linked, stats=stats, last_order=last_order, payments=payments,
             notes=notes, logs=logs, promos=promos,
             price_basic=plan_price("basic"), price_pro=plan_price("pro"),
+            payment_token=secrets.token_urlsafe(24),
         )
 
     def _client_or_404(restaurant_id):
@@ -792,6 +807,7 @@ def init_super_admin(app, *, log_audit, send_password_reset_email, super_admin_r
                 SubscriptionPayment.query.filter(SubscriptionPayment.recorded_by.in_(user_ids)
                                                  ).update({"recorded_by": None}, synchronize_session=False)
             SubscriptionPayment.query.filter_by(restaurant_id=rid).delete(synchronize_session=False)
+            PaymentFormToken.query.filter_by(restaurant_id=rid).delete(synchronize_session=False)
             AuditLog.query.filter_by(restaurant_id=rid).update({"restaurant_id": None},
                                                                 synchronize_session=False)
             User.query.filter_by(restaurant_id=rid).delete(synchronize_session=False)
@@ -816,6 +832,14 @@ def init_super_admin(app, *, log_audit, send_password_reset_email, super_admin_r
     @super_admin_required
     def super_admin_record_payment(restaurant_id):
         r = _client_or_404(restaurant_id)
+        # REV-40 : jeton à usage unique, fourni par la fiche restaurant (champ caché payment_token).
+        form_token = (request.form.get("payment_token") or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", form_token):
+            flash("Formulaire expiré : rechargez la page, puis saisissez à nouveau le paiement.", "error")
+            return _back(r)
+        if PaymentFormToken.query.filter_by(token=form_token).first():
+            flash("Ce paiement a déjà été enregistré : le double envoi a été ignoré.", "error")
+            return _back(r)
         plan = request.form.get("plan", "basic")
         if plan not in ("basic", "pro"):
             plan = "basic"
@@ -853,10 +877,18 @@ def init_super_admin(app, *, log_audit, send_password_reset_email, super_admin_r
         if promo:
             promo.uses += 1
             reference = f"{reference} [promo {promo.code} -{promo.percent_off}%]".strip()[:80]
+        db.session.add(PaymentFormToken(token=form_token, restaurant_id=r.id))
         db.session.add(SubscriptionPayment(restaurant_id=r.id, amount=amount, method=method,
                                            reference=reference, months_added=months,
                                            recorded_by=current_user.id))
-        db.session.commit()
+        try:
+            db.session.commit()
+        except IntegrityError:
+            # Deux envois simultanés : l'index unique ne laisse passer que le premier. Pour le second,
+            # tout est annulé (paiement, prolongation, utilisation du code promo).
+            db.session.rollback()
+            flash("Ce paiement a déjà été enregistré : le double envoi a été ignoré.", "error")
+            return _back(r)
         audit("super_admin_payment_recorded", r.id,
               f"{amount} FCFA, {months} mois, {plan}, {method}" + (f", promo {promo.code}" if promo else ""))
         flash(f"Paiement de {_fmt(amount)} FCFA enregistré : actif jusqu'au "
@@ -1215,6 +1247,43 @@ def init_super_admin(app, *, log_audit, send_password_reset_email, super_admin_r
         db.session.commit()
         audit("sa_errors_cleared", details=f"{n} erreur(s)")
         flash(f"{n} erreur(s) effacée(s).", "success")
+        return redirect(url_for("super_admin_health"))
+
+    @app.route("/super-admin/sante/email-test", methods=["POST"])
+    @super_admin_required
+    def super_admin_test_email():
+        """REV-38 : vérifie l'envoi réel des emails. Toujours vers l'adresse du super-admin connecté
+        (jamais une adresse saisie : la page ne peut pas servir de relais)."""
+        from mailer import is_mail_configured, send_transactional_email
+        now = time.time()
+        if now - _LAST_TEST_EMAIL.get(current_user.id, 0) < 60:
+            flash("Un email de test vient d'être demandé : patientez une minute avant de réessayer.", "error")
+            return redirect(url_for("super_admin_health"))
+        _LAST_TEST_EMAIL[current_user.id] = now
+
+        mode = ("Brevo (API)" if app.config.get("BREVO_API_KEY")
+                else "SMTP" if app.config.get("MAIL_SERVER") else "aucun")
+        if not is_mail_configured(app):
+            audit("sa_test_email", details="non envoyé : aucun service configuré")
+            flash("Aucun service d'envoi n'est configuré (BREVO_API_KEY ou MAIL_SERVER) : aucun email n'est "
+                  "parti. Réinitialisations, invitations et confirmations ne fonctionnent pas.", "error")
+            return redirect(url_for("super_admin_health"))
+
+        body = (f"Bonjour,\n\nCeci est un email de test envoyé depuis la page Santé de MenuFlash.\n\n"
+                f"  • Service d'envoi : {mode}\n"
+                f"  • Expéditeur : {app.config.get('MAIL_DEFAULT_SENDER') or '—'}\n"
+                f"  • Serveur : {os.environ.get('RENDER_SERVICE_NAME') or 'local'}\n"
+                f"  • Date : {datetime.utcnow():%d/%m/%Y %H:%M} (UTC)\n\n"
+                "Si vous lisez ce message, les emails de réinitialisation, d'invitation et de "
+                "confirmation peuvent partir.\n")
+        ok = send_transactional_email(app, current_user.email, "MenuFlash : email de test", body)
+        audit("sa_test_email", details=f"mode {mode}, " + ("accepté" if ok else "échec"))
+        if ok:
+            flash(f"Email de test accepté par le service ({mode}) pour {current_user.email}. Vérifiez la "
+                  "boîte de réception, et les indésirables.", "success")
+        else:
+            flash(f"L'envoi de l'email de test a échoué ({mode}). Le détail est dans les logs de Render "
+                  "(menuflash.mailer).", "error")
         return redirect(url_for("super_admin_health"))
 
 

@@ -96,8 +96,7 @@ MSG_BOUND = ("Code QR non reconnu : vous restez à « {label} ». Pour changer d
 MSG_FREE = "Pour commander à table, scannez le QR code de votre table (les cookies doivent être autorisés)."
 MSG_MISMATCH = ("Cette demande ne correspond pas à votre table. Scannez le QR code de votre table, puis "
                 "réessayez.")
-MSG_TOO_MANY = ("Trop de codes invalides. Réessayez dans quelques minutes. / "
-                "Too many invalid codes. Please try again in a few minutes.")
+MSG_TOO_MANY = "Trop de codes invalides. Réessayez dans quelques minutes."
 
 _state = {"ready": False, "serializer": None, "secure": False}
 
@@ -115,6 +114,14 @@ class QRAccess(db.Model):
 # ==========================================================================
 # Fonctions pures (testées)
 # ==========================================================================
+def too_many_message():
+    """Réponse 429 en texte brut (aucun JavaScript pour la traduire) : une seule langue, choisie
+    d'après l'en-tête Accept-Language du navigateur ; français par défaut."""
+    from i18n import TRANSLATIONS
+    lang = request.accept_languages.best_match(["fr", "en"], default="fr")
+    return TRANSLATIONS.get(lang, {}).get("err_qr_too_many") or MSG_TOO_MANY, lang
+
+
 def new_code():
     return "".join(secrets.choice(ALPHABET) for _ in range(CODE_LENGTH))
 
@@ -460,8 +467,10 @@ def init_qr_security(app, *, owner_required, active_restaurant, log_audit):
         ip = request.remote_addr or "?"
         n = _invalid_hit(ip)
         if n > INVALID_LIMIT:
-            return Response(MSG_TOO_MANY, 429, {"Retry-After": str(INVALID_WINDOW),
-                                                "Content-Type": "text/plain; charset=utf-8"})
+            text, lang = too_many_message()
+            return Response(text, 429, {"Retry-After": str(INVALID_WINDOW),
+                                        "Content-Type": "text/plain; charset=utf-8",
+                                        "Content-Language": lang, "Vary": "Accept-Language"})
         if n <= AUDIT_PER_WINDOW:
             audit("qr_code_invalid", restaurant, f"qr={clean(raw)!r}")
         if bound is not None:
