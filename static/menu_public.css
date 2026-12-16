@@ -94,3 +94,26 @@ body.mf-is-closed .mf-pop-add, body.mf-is-closed .mf-pop-qty { display: none !im
   .mf-pop-tile { flex-basis: 136px; }
   .mf-pop-media { height: 88px; }
 }
+
+/* ---------- Récapitulatif : modifier le panier (−, +, Retirer) ---------- */
+.mf-recap-name { font-weight: 600; overflow-wrap: anywhere; }
+.mf-recap-qty { gap: .35rem; }
+.mf-recap-qty .mf-recap-btn {
+  width: 44px; height: 44px; padding: 0; border-radius: 50%;           /* zone tactile 44 px */
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 1.2rem; font-weight: 700; line-height: 1;
+}
+.mf-recap-qty-value { min-width: 1.8em; text-align: center; font-weight: 700; font-size: 1.05rem; }
+.mf-recap-remove {
+  min-height: 44px; border-radius: 999px; padding: 0 1rem;
+  display: inline-flex; align-items: center; white-space: nowrap; font-weight: 600;
+}
+.mf-recap-empty-icon { display: block; font-size: 2.4rem; color: var(--mf-ink-soft); margin-bottom: .5rem; }
+body.mf-client .mf-recap-qty .btn-outline-secondary { --bs-btn-border-color: #D9C9AA; }
+@media (max-width: 359.98px) {
+  /* très petits téléphones : « Retirer » devient une icône seule (le libellé reste lu) */
+  .mf-recap-remove { width: 44px; padding: 0; justify-content: center; }
+  .mf-recap-remove .bi { margin: 0 !important; }
+  .mf-recap-remove { font-size: 0; }
+  .mf-recap-remove .bi { font-size: 1.1rem; }
+}

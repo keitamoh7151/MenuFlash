@@ -400,8 +400,10 @@
       return translateKey(key) || (count > 1 ? "articles" : "article");
     }
 
+    var MAX_QTY = 50;
+
     function readCart() {
-      var count = 0, total = 0, lines = [], ids = [];
+      var count = 0, total = 0, lines = [], ids = [], sig = [];
       form.querySelectorAll(".mf-qty-group").forEach(function (group) {
         var qty = parseInt(group.querySelector(".mf-qty-value").textContent, 10) || 0;
         var price = parseInt(group.dataset.price, 10) || 0;
@@ -410,11 +412,13 @@
         if (qty > 0) {
           count += qty;
           total += qty * price;
-          lines.push({ name: name, qty: qty, price: price });
+          lines.push({ id: itemId, name: name, qty: qty, price: price });
           if (!isNaN(itemId)) ids.push(itemId);
+          sig.push(itemId + "x" + qty);
         }
       });
-      return { count: count, total: total, lines: lines, ids: ids };
+      // sig : contenu exact du panier (plats et quantités), pour savoir s'il a changé (jeton REV-02).
+      return { count: count, total: total, lines: lines, ids: ids, sig: sig.sort().join(",") };
     }
 
     var lastCartCount = 0;
@@ -456,12 +460,24 @@
       if (!group) return;
       var valueEl = group.querySelector(".mf-qty-value");
       var hiddenInput = group.querySelector("input[type=hidden]");
-      var newQty = Math.min((parseInt(hiddenInput.value, 10) || 0) + 1, 50);
+      var newQty = Math.min((parseInt(hiddenInput.value, 10) || 0) + 1, MAX_QTY);
       hiddenInput.value = newQty;
       valueEl.textContent = newQty;
       valueEl.classList.remove("mf-pop");
       void valueEl.offsetWidth;
       valueEl.classList.add("mf-pop");
+    }
+
+    // Quantité d'un plat changée depuis le récapitulatif : même source que les boutons du menu
+    // (champ caché envoyé au serveur + chiffre affiché), donc carte, tuile « populaire » et
+    // barre du panier restent à jour.
+    var qtySetters = {};
+    function getItemQty(itemId) {
+      var group = form.querySelector('.mf-qty-group[data-item-id="' + itemId + '"]');
+      return group ? (parseInt(group.querySelector("input[type=hidden]").value, 10) || 0) : 0;
+    }
+    function setItemQty(itemId, q) {
+      if (qtySetters[itemId]) qtySetters[itemId](q);
     }
 
     form.querySelectorAll(".mf-qty-group").forEach(function (group) {
@@ -473,7 +489,7 @@
 
       function setQty(q) {
         var previous = parseInt(hiddenInput.value, 10) || 0;
-        q = Math.max(0, Math.min(50, q));
+        q = Math.max(0, Math.min(MAX_QTY, q));
         valueEl.textContent = q;
         hiddenInput.value = q;
         valueEl.classList.remove("mf-pop");
@@ -496,6 +512,8 @@
           }
         }
       }
+
+      if (!isNaN(itemId)) qtySetters[itemId] = setQty;
 
       minusBtn.addEventListener("click", function () {
         setQty((parseInt(hiddenInput.value, 10) || 0) - 1);
@@ -543,6 +561,14 @@
     var recapConfirmBtn = document.getElementById("order-recap-confirm");
     var recapModal = (recapModalEl && typeof bootstrap !== "undefined")
       ? new bootstrap.Modal(recapModalEl) : null;
+    var recapLive = document.getElementById("order-recap-live");
+    var recapBusy = false;            // envoi en cours : le panier ne doit plus changer
+
+    function announceRecap(text) {
+      if (!recapLive) return;
+      recapLive.textContent = "";
+      setTimeout(function () { recapLive.textContent = text; }, 50);   // relu même si le texte est identique
+    }
 
     function renderRecap() {
       var cart = updateCartUI();
@@ -557,16 +583,60 @@
         ? (translateKey("recap_total_added") || "Total ajouté")
         : (translateKey("recap_total") || "Total");
 
-      var html = '<ul class="list-group list-group-flush mb-3">';
+      if (recapConfirmBtn) recapConfirmBtn.disabled = recapBusy || cart.count === 0;
+
+      // Panier vidé depuis le récapitulatif : message, « Continuer » désactivé, retour au menu.
+      if (cart.count === 0) {
+        recapBody.innerHTML =
+          '<div class="mf-recap-empty text-center py-4">' +
+            '<i aria-hidden="true" class="bi bi-basket mf-recap-empty-icon"></i>' +
+            '<p class="fw-semibold mb-3">' + escapeHtml(tr("recap_empty", "Votre panier est vide.")) + '</p>' +
+            '<button type="button" class="btn btn-primary mf-recap-back" data-bs-dismiss="modal">' +
+              '<i aria-hidden="true" class="bi bi-arrow-left me-1"></i>' +
+              escapeHtml(tr("recap_back_to_menu", "Retour au menu")) + '</button>' +
+          '</div>';
+        return;
+      }
+
+      var html = '<ul class="list-group list-group-flush mb-3 mf-recap-list">';
       cart.lines.forEach(function (line) {
-        html += '<li class="list-group-item d-flex justify-content-between px-0">' +
-          '<span>' + escapeHtml(line.qty) + ' × ' + escapeHtml(line.name) + '</span>' +
-          '<span class="fw-semibold">' + formatNumber(line.qty * line.price) + ' ' + currency + '</span>' +
+        var name = escapeHtml(line.name);
+        var p = { name: line.name };
+        var disabled = recapBusy ? " disabled" : "";
+        html += '<li class="list-group-item px-0 mf-recap-line" data-item-id="' + escapeHtml(line.id) + '">' +
+          '<div class="d-flex justify-content-between align-items-start gap-2">' +
+            '<span class="mf-recap-name">' + name +
+              '<span class="d-block small text-secondary">' +
+                escapeHtml(tr("recap_unit_price", "{price} l'unité",
+                              { price: formatNumber(line.price) + " " + currency })) + '</span></span>' +
+            '<span class="fw-semibold text-nowrap mf-recap-line-total">' +
+              formatNumber(line.qty * line.price) + ' ' + currency + '</span>' +
+          '</div>' +
+          '<div class="d-flex align-items-center justify-content-between gap-2 mt-2">' +
+            '<div class="mf-recap-qty d-flex align-items-center" role="group" aria-label="' +
+              escapeHtml(tr("recap_qty_label", "Quantité de « {name} »", p)) + '">' +
+              '<button type="button" class="btn btn-outline-secondary mf-recap-btn" data-recap-action="minus"' +
+                ' data-item-id="' + escapeHtml(line.id) + '" aria-label="' +
+                escapeHtml(tr("recap_qty_minus", "Retirer un « {name} »", p)) + '"' + disabled + '>' +
+                '<span aria-hidden="true">−</span></button>' +
+              '<span class="mf-recap-qty-value" aria-hidden="true">' + escapeHtml(line.qty) + '</span>' +
+              '<button type="button" class="btn btn-outline-secondary mf-recap-btn" data-recap-action="plus"' +
+                ' data-item-id="' + escapeHtml(line.id) + '" aria-label="' +
+                escapeHtml(tr("recap_qty_plus", "Ajouter un « {name} »", p)) + '"' +
+                (recapBusy || line.qty >= MAX_QTY ? " disabled" : "") + '>' +
+                '<i aria-hidden="true" class="bi bi-plus-lg"></i></button>' +
+            '</div>' +
+            '<button type="button" class="btn btn-outline-danger mf-recap-remove" data-recap-action="remove"' +
+              ' data-item-id="' + escapeHtml(line.id) + '" aria-label="' +
+              escapeHtml(tr("recap_remove_label", "Retirer « {name} » du panier", p)) + '"' + disabled + '>' +
+              '<i aria-hidden="true" class="bi bi-trash3 me-1"></i>' +
+              escapeHtml(tr("recap_remove", "Retirer")) + '</button>' +
+          '</div>' +
           '</li>';
       });
       html += '</ul><div class="d-flex justify-content-between fw-bold fs-5">' +
         '<span>' + totalLabel + '</span>' +
-        '<span>' + formatNumber(cart.total) + ' ' + currency + '</span></div>';
+        '<span class="mf-recap-total">' + formatNumber(cart.total) + ' ' + currency + '</span></div>';
 
       var upsell = computeUpsellSuggestions(cart.ids);
       if (upsell.length > 0) {
@@ -588,8 +658,53 @@
       recapBody.innerHTML = html;
     }
 
+    // Après un nouveau rendu, le focus clavier revient sur le même bouton ; si le plat a disparu,
+    // sur la ligne suivante (ou précédente), sinon sur « Retour au menu ».
+    function restoreRecapFocus(action, itemId, index) {
+      var same = recapBody.querySelector('[data-recap-action="' + action + '"][data-item-id="' + itemId + '"]');
+      if (same && !same.disabled) { same.focus(); return; }
+      var line = recapBody.querySelector('.mf-recap-line[data-item-id="' + itemId + '"]');
+      if (line) {
+        var other = line.querySelector('[data-recap-action="minus"]');
+        if (other) { other.focus(); return; }
+      }
+      var lines = recapBody.querySelectorAll(".mf-recap-line");
+      if (lines.length) {
+        var next = lines[Math.max(0, Math.min(index, lines.length - 1))].querySelector('[data-recap-action="remove"]');
+        if (next) { next.focus(); return; }
+      }
+      var back = recapBody.querySelector(".mf-recap-back");
+      if (back) back.focus();
+    }
+
     if (recapBody) {
       recapBody.addEventListener("click", function (e) {
+        var actionBtn = e.target.closest("[data-recap-action]");
+        if (actionBtn) {
+          if (recapBusy) return;
+          var itemId = parseInt(actionBtn.dataset.itemId, 10);
+          if (isNaN(itemId)) return;
+          var action = actionBtn.dataset.recapAction;
+          var lineEls = Array.prototype.slice.call(recapBody.querySelectorAll(".mf-recap-line"));
+          var index = lineEls.indexOf(actionBtn.closest(".mf-recap-line"));
+          var line = readCart().lines.filter(function (l) { return l.id === itemId; })[0];
+          var qty = getItemQty(itemId);
+          if (action === "plus") setItemQty(itemId, qty + 1);
+          else if (action === "minus") setItemQty(itemId, qty - 1);
+          else if (action === "remove") setItemQty(itemId, 0);
+          renderRecap();
+          var cart = readCart();
+          var newQty = getItemQty(itemId);
+          var name = line ? line.name : "";
+          var total = formatNumber(cart.total) + " " + currency;
+          if (cart.count === 0) announceRecap(tr("recap_empty", "Votre panier est vide."));
+          else if (newQty === 0) announceRecap(tr("recap_live_removed", "« {name} » retiré du panier. Total : {total}",
+                                                  { name: name, total: total }));
+          else announceRecap(tr("recap_live_qty", "{name} : {qty}. Total : {total}",
+                                { name: name, qty: newQty, total: total }));
+          restoreRecapFocus(action, itemId, index);
+          return;
+        }
         var btn = e.target.closest(".mf-upsell-add-btn");
         if (!btn) return;
         var suggestId = parseInt(btn.dataset.suggestId, 10);
@@ -618,14 +733,24 @@
     function setRecapBusy(busy) {
       var labelEl = recapConfirmBtn.querySelector(".confirm-label");
       var spinnerEl = recapConfirmBtn.querySelector(".spinner-border");
-      recapConfirmBtn.disabled = busy;
+      recapBusy = busy;
+      recapConfirmBtn.disabled = busy || readCart().count === 0;
+      if (recapBody) {
+        recapBody.querySelectorAll("[data-recap-action]").forEach(function (b) {
+          b.disabled = busy || (b.dataset.recapAction === "plus" &&
+                                getItemQty(parseInt(b.dataset.itemId, 10)) >= MAX_QTY);
+        });
+      }
       if (labelEl) labelEl.textContent = busy ? (translateKey("cart_sending") || "Envoi…") : recapConfirmText();
       if (spinnerEl) spinnerEl.classList.toggle("d-none", !busy);
     }
 
     // REV-02 : jeton d'envoi du panier, gardé jusqu'au succès. Si la réponse se perd (réseau mobile)
-    // et que le client renvoie, le serveur reconnaît le jeton et renvoie la commande déjà créée.
+    // et que le client renvoie LE MÊME panier, le serveur reconnaît le jeton et renvoie la commande
+    // déjà créée. Si le panier a changé entre-temps (récapitulatif ou menu), c'est une autre
+    // commande : nouveau jeton.
     var orderClientToken = null;
+    var orderClientTokenSig = null;
     function newClientToken() {
       var bytes = new Uint8Array(16);
       (window.crypto || window.msCrypto).getRandomValues(bytes);
@@ -641,7 +766,11 @@
         : form.action;
       var body = new FormData(form);
       if (!addModeOrderId) {
-        if (!orderClientToken) orderClientToken = newClientToken();
+        var sig = readCart().sig;
+        if (!orderClientToken || orderClientTokenSig !== sig) {
+          orderClientToken = newClientToken();
+          orderClientTokenSig = sig;
+        }
         body.set("client_token", orderClientToken);
       }
 
@@ -673,6 +802,7 @@
             exitAddMode();
           } else {
             orderClientToken = null;                     // panier suivant = nouveau jeton
+            orderClientTokenSig = null;
             addStoredId(data.id);
             resetCart();
             if (takeaway && data.detail_url) {
@@ -707,6 +837,7 @@
       });
 
       recapConfirmBtn.addEventListener("click", function () {
+        if (readCart().count === 0) return;            // panier vidé depuis le récapitulatif
         if (isTakeawayFlow()) {
           var cart = readCart();
           var summary = cart.count + " " + cartArticleLabel(cart.count) + " · " +
