@@ -140,6 +140,21 @@ class _BoundedIntConverter(_IntegerConverter):
 app.url_map.converters["int"] = _BoundedIntConverter
 logger = logging.getLogger("menuflash")
 
+# REV-16 : les événements temps réel (realtime.py) et le verrou de restauration
+# (backups.py) vivent dans la mémoire du processus. Plusieurs workers gunicorn
+# ne les partagent pas : gunicorn doit rester à --workers 1.
+try:
+    _web_concurrency = int((os.environ.get("WEB_CONCURRENCY") or "").strip() or 0)
+except ValueError:
+    _web_concurrency = 0
+if _web_concurrency > 1:
+    logger.warning(
+        "WEB_CONCURRENCY=%d : plusieurs workers gunicorn détectés. Les événements "
+        "temps réel (écran Commandes) et le verrou de restauration des sauvegardes "
+        "sont gardés en mémoire du processus et ne sont pas partagés entre workers : "
+        "commandes non signalées à certains écrans, restaurations simultanées possibles. "
+        "Gardez gunicorn à --workers 1 (WEB_CONCURRENCY=1).", _web_concurrency)
+
 # --------------------------------------------------------------------------
 # SÉCURITÉ — configuration de base
 # --------------------------------------------------------------------------
