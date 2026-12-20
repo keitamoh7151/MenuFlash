@@ -60,7 +60,7 @@ from functools import wraps
 
 import qrcode
 from flask import (render_template_string, Flask, render_template, redirect, url_for, request,
-                    flash, send_file, abort, jsonify, Response, session, g)
+                    flash, send_file, abort, jsonify, Response, session, g, make_response)
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from flask_login import (LoginManager, login_user, logout_user,
@@ -121,6 +121,9 @@ RESERVED_SLUGS = {
     "admin", "super-admin", "static", "inscription", "m", "api",
     "login", "logout", "menuflash-admin",
 }
+
+import sentry_setup                                 # suivi des erreurs (actif seulement si SENTRY_DSN est défini)
+sentry_setup.init()
 
 app = Flask(__name__)
 
@@ -2461,6 +2464,15 @@ init_super_admin(
     min_password_length=MIN_PASSWORD_LENGTH,
 )
 
+
+# TEMPORAIRE (test Sentry + page de secours) : À SUPPRIMER après le test.
+# POST seulement, jeton CSRF obligatoire (CSRFProtect global), réservée au super-admin.
+@app.route("/super-admin/test-erreur", methods=["POST"])
+@super_admin_required
+def super_admin_test_error():
+    raise RuntimeError("Erreur volontaire de test (/super-admin/test-erreur) : Sentry et page de secours")
+
+
 from sa_email import init_sa_email
 init_sa_email(app, log_audit=log_audit, limiter=limiter)
 
@@ -2594,6 +2606,56 @@ def _out_of_range_value(error):
     if wants_json:
         return jsonify(ok=False, error="Valeur invalide."), 400
     return "Valeur invalide.", 400
+
+
+# Page de secours : une erreur inattendue (500) affiche un message clair au lieu de la page brute
+# « Internal Server Error ». L'erreur est déjà partie chez Sentry et dans le journal interne
+# (signal got_request_exception, envoyé avant ce gestionnaire).
+_FALLBACK_ERROR_HTML = ("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\">"
+                        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+                        "<title>Un petit souci · MenuFlash</title></head><body>"
+                        "<h1>Oups, un petit souci de notre côté</h1>"
+                        "<p>Cette page n'a pas pu s'afficher. Réessayez dans un instant.</p>"
+                        "<p lang=\"en\">Something went wrong on our side. Please try again in a moment.</p>"
+                        "<p><a href=\"/\">Accueil</a></p></body></html>")
+
+
+@app.errorhandler(500)
+def _fallback_error_page(error):
+    try:
+        db.session.rollback()
+    except Exception:
+        pass
+    message = "Un petit souci est survenu. Réessayez dans un instant."
+    try:
+        error_ref = sentry_setup.last_event_id()
+        path = request.path or "/"
+        # Même règle que le bouclier d'adresses : page HTML seulement pour une vraie navigation du
+        # navigateur ; tout appel de script (fetch, même sans X-Requested-With) reçoit du JSON,
+        # lu par errorText()/showToast() dans static/app.js.
+        from url_shield import is_navigation
+        wants_json = (request.is_json or path.endswith(".json")
+                      or not is_navigation(request.headers, request.method))
+        if wants_json:
+            return jsonify(ok=False, error=message, error_key="err_generic", ref=error_ref), 500
+        if path.startswith("/static/"):
+            return "Erreur", 500
+        parts = path.strip("/").split("/")
+        if parts[0] == "m" and len(parts) > 1 and parts[1]:
+            home_url, home_label = url_for("public_menu", slug=parts[1]), "Retour au menu"
+        elif parts[0] in ("admin", "super-admin"):
+            home_url, home_label = "/" + parts[0], "Retour au tableau de bord"
+        else:
+            home_url, home_label = "/", "Retour à l'accueil"
+        retry_url = request.full_path.rstrip("?") if request.method in ("GET", "HEAD") else None
+        html = render_template("erreur.html", retry_url=retry_url, home_url=home_url,
+                               home_label=home_label, error_ref=error_ref)
+        response = make_response(html, 500)
+    except Exception:
+        app.logger.exception("Page de secours impossible à afficher : version minimale envoyée")
+        response = make_response(_FALLBACK_ERROR_HTML, 500)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 # Audit lot 3 : une page réservée à un compte connecté (ou le suivi d'une commande) n'est jamais conservée

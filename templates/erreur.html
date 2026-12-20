@@ -1,0 +1,40 @@
+<!doctype html>
+{#- Page de secours affichée à la place d'une page en erreur (500).
+    Volontairement autonome : n'hérite pas de base.html et n'interroge jamais la base de données,
+    pour s'afficher même si la base ou un module est en panne. Aucun script, aucun style en ligne (CSP). -#}
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Un petit souci · MenuFlash</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='brand/favicon.svg') }}">
+  <link rel="stylesheet" href="{{ static_v('vendor/fonts/google/fonts.css') }}">
+  <link href="{{ static_v('vendor/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css') }}" rel="stylesheet">
+  <link href="{{ static_v('vendor/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css') }}" rel="stylesheet">
+  <link rel="stylesheet" href="{{ static_v('style.css') }}">
+  <link rel="stylesheet" href="{{ static_v('theme_mali.css') }}">
+</head>
+<body class="mf-mali">
+  <main id="contenu-principal" class="container py-5">
+    <div class="col-md-9 col-lg-6 mx-auto text-center card border-0 shadow-sm p-4 p-md-5">
+      <p class="mb-3 display-6" aria-hidden="true"><i class="bi bi-cup-hot"></i></p>
+      <h1 class="h3 mb-2">Oups, un petit souci de notre côté</h1>
+      <p class="text-secondary mb-1">Cette page n'a pas pu s'afficher. Ce n'est pas de votre faute, et l'équipe MenuFlash est prévenue.</p>
+      {% if not retry_url %}
+      <p class="text-secondary mb-1">Votre dernière action n'a peut-être pas été enregistrée : vérifiez avant de la refaire.</p>
+      {% endif %}
+      <p class="text-secondary small mb-4" lang="en">Something went wrong on our side. Our team has been notified. Please try again in a moment.</p>
+      <div class="d-flex flex-wrap gap-2 justify-content-center">
+        {% if retry_url %}
+        <a class="btn btn-dark rounded-pill px-4" href="{{ retry_url }}"><i aria-hidden="true" class="bi bi-arrow-clockwise me-1"></i>Réessayer <span class="visually-hidden" lang="en">/ Try again</span></a>
+        {% endif %}
+        <a class="btn btn-outline-secondary rounded-pill px-4" href="{{ home_url }}"><i aria-hidden="true" class="bi bi-house me-1"></i>{{ home_label }}</a>
+      </div>
+      {% if error_ref %}
+      <p class="text-secondary small mt-4 mb-0">Référence de l'erreur : <code>{{ error_ref }}</code></p>
+      {% endif %}
+    </div>
+  </main>
+</body>
+</html>
