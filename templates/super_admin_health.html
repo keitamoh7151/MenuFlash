@@ -37,14 +37,6 @@
             <i aria-hidden="true" class="bi bi-envelope-check me-1"></i>Envoyer un email de test</button>
           <div class="form-text">Destinataire : {{ current_user.email }}</div>
         </form>
-        {# TEMPORAIRE (test Sentry + page de secours) : À SUPPRIMER avec la route super_admin_test_error dans app.py. #}
-        <form method="post" action="{{ url_for('super_admin_test_error') }}" class="mt-3 mf-confirm"
-              data-confirm-message="Déclencher une erreur volontaire ? La page de secours va s'afficher et Sentry recevra une alerte.">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button class="btn btn-sm btn-outline-danger" type="submit">
-            <i aria-hidden="true" class="bi bi-bug me-1"></i>Déclencher une erreur de test (Sentry)</button>
-          <div class="form-text">Temporaire : affiche la page de secours et envoie une alerte à Sentry.</div>
-        </form>
       </div></div>
     </div>
     <div class="col-lg-7">

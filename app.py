@@ -2464,15 +2464,6 @@ init_super_admin(
     min_password_length=MIN_PASSWORD_LENGTH,
 )
 
-
-# TEMPORAIRE (test Sentry + page de secours) : À SUPPRIMER après le test.
-# POST seulement, jeton CSRF obligatoire (CSRFProtect global), réservée au super-admin.
-@app.route("/super-admin/test-erreur", methods=["POST"])
-@super_admin_required
-def super_admin_test_error():
-    raise RuntimeError("Erreur volontaire de test (/super-admin/test-erreur) : Sentry et page de secours")
-
-
 from sa_email import init_sa_email
 init_sa_email(app, log_audit=log_audit, limiter=limiter)
 
