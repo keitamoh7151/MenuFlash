@@ -1001,12 +1001,24 @@
         updateBadge(0);
         return;
       }
+      // Premier chargement : forme grise au lieu du message « pas encore de commande » (faux pendant l'attente).
+      // La carte squelette n'a pas de data-order-id : syncMyOrders la retire d'elle-même à la première réponse.
+      if (appliedSeq === 0 && myOrdersList.children.length === 0) {
+        if (myOrdersEmpty) myOrdersEmpty.style.display = "none";
+        var skel = document.createElement("div");
+        skel.className = "mf-skel-card";
+        skel.setAttribute("aria-hidden", "true");
+        skel.innerHTML = '<span class="mf-skel-line mf-skel-line--title"></span><span class="mf-skel-line"></span>' +
+                         '<span class="mf-skel-line mf-skel-line--short"></span><span class="mf-skel-line mf-skel-line--btn"></span>';
+        myOrdersList.appendChild(skel);
+      }
       var mySeq = ++refreshSeq;
       fetch("/m/" + slug + "/commandes/etats.json?ids=" + ids.join(","), { cache: "no-store" })
         .then(function (r) { return r.json(); })
         .then(function (data) {
           if (mySeq < appliedSeq) return;               // réponse plus ancienne que celle déjà affichée : ignorée
           appliedSeq = mySeq;
+          myOrdersList.querySelectorAll(".mf-skel-card").forEach(function (s) { s.remove(); });
           var orders = data.orders || [];
           if (orders.length === 0) {
             if (myOrdersEmpty) myOrdersEmpty.style.display = "";

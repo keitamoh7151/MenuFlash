@@ -90,7 +90,7 @@
 </main>
 {% endblock %}
 {% block extra_scripts %}
-<script src="{{ url_for('static', filename='vendor/npm/chart.js@4.4.4/dist/chart.umd.min.js') }}"></script>
+<script src="{{ static_v('vendor/npm/chart.js@4.4.4/dist/chart.umd.min.js') }}"></script>
 <script nonce="{{ csp_nonce() }}">
 document.addEventListener("DOMContentLoaded", function () {
   var c = document.getElementById("sa-revenue-chart");

@@ -117,3 +117,15 @@ body.mf-client .mf-recap-qty .btn-outline-secondary { --bs-btn-border-color: #D9
   .mf-recap-remove { font-size: 0; }
   .mf-recap-remove .bi { font-size: 1.1rem; }
 }
+
+/* ---------- Squelettes « Mes commandes » (forme grise jusqu'à la première réponse du serveur) ---------- */
+@keyframes mf-skel-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.mf-skel-card { border: 1px solid var(--mali-line, #E7E4DD); border-radius: 18px; padding: 14px 16px; margin-bottom: 12px; background: #fff; }
+.mf-skel-line {
+  display: block; height: 12px; margin: 8px 0; border-radius: 6px;
+  background: linear-gradient(90deg, #EFE6D6 0%, #F8F2E7 40%, #EFE6D6 80%);
+  background-size: 200% 100%; animation: mf-skel-shimmer 1.4s linear infinite;
+}
+.mf-skel-line--title { width: 50%; height: 18px; margin-top: 2px; }
+.mf-skel-line--short { width: 60%; }
+.mf-skel-line--btn { width: 45%; height: 34px; margin: 14px 0 2px auto; border-radius: 999px; }

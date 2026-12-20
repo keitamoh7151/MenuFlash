@@ -270,6 +270,8 @@ import csp_policy                                  # audit MF-06 : CSP avec jeto
 csp_policy.init(app, csrf=csrf, limiter=limiter)
 import asset_version                                # FE-17 : version automatique des fichiers statiques
 asset_version.init(app)
+import static_perf                                  # cache long (fichiers versionnés) + gzip des fichiers statiques
+static_perf.init(app)
 from security_forms import init_form_security
 init_form_security(app, limiter)
 
