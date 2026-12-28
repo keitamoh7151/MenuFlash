@@ -73,6 +73,7 @@ TOUCH_EVERY_SECONDS = 60             # mise à jour de « dernière activité »
 INVITE_MAX_AGE = 72 * 3600
 NOT_ME_MAX_AGE = 7 * 24 * 3600
 NOT_ME_LOCK_MINUTES = 60
+NOT_ME_REASON = "signalement « ce n'était pas moi »"     # aussi le marqueur « lien déjà utilisé » (SEC-05)
 SUDO_MINUTES = 10
 
 MAX_ITEMS_PER_RESTAURANT = 300
@@ -541,6 +542,12 @@ def init_security_plus(app, *, limiter, log_audit, owner_required, active_restau
         user = db.session.get(User, data.get("uid"))
         if user is None:
             return no_store(Response(render_template("security_not_me.html", state="invalid"))), 400
+        # SEC-05 : lien à usage unique. La session signalée est marquée lors du premier usage ;
+        # un nouveau clic sur le même lien ne reverrouille plus le compte.
+        sid = data.get("sid") if isinstance(data.get("sid"), str) else None
+        flagged = db.session.get(UserSession, sid[:40]) if sid else None
+        if flagged is not None and (flagged.user_id != user.id or flagged.revoked_reason == NOT_ME_REASON):
+            return no_store(Response(render_template("security_not_me.html", state="invalid"))), 400
         if request.method == "GET":
             # Page de confirmation : un simple clic (ou un antivirus qui ouvre le
             # lien) ne bloque pas le compte, il faut appuyer sur le bouton.
@@ -550,7 +557,10 @@ def init_security_plus(app, *, limiter, log_audit, owner_required, active_restau
         user.locked_until = now + timedelta(minutes=NOT_ME_LOCK_MINUTES)
         for rec in UserSession.query.filter_by(user_id=user.id).filter(UserSession.revoked_at.is_(None)).all():
             rec.revoked_at = now
-            rec.revoked_reason = "signalement « ce n'était pas moi »"
+            rec.revoked_reason = NOT_ME_REASON
+        if flagged is not None:                       # SEC-05 : marque le lien comme utilisé
+            flagged.revoked_at = flagged.revoked_at or now
+            flagged.revoked_reason = NOT_ME_REASON
         UserDevice.query.filter_by(user_id=user.id).delete()
         db.session.commit()
         audit("security_not_me", success=False, user=user,

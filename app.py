@@ -652,11 +652,36 @@ def signup_check_slug():
 # --------------------------------------------------------------------------
 # MODE MULTI-RESTAURANT — créer un restaurant additionnel / basculer
 # --------------------------------------------------------------------------
+def _max_restaurants_per_owner():
+    """SEC-02 : nombre maximum d'établissements par compte gérant (principal compris)."""
+    return safe_int(os.environ.get("MAX_RESTAURANTS_PER_OWNER"), default=3, min_value=1, max_value=50)
+
+
 @app.route("/admin/restaurants/new", methods=["POST"])
+@limiter.limit("5 per day", methods=["POST"])              # SEC-02
 @login_required
 def admin_restaurants_new():
     if not current_user.is_owner or current_user.is_super_admin:
         abort(403)
+
+    # SEC-04 : un compte dont l'email n'est pas confirmé ne crée pas d'établissement supplémentaire.
+    if not current_user.email_verified:
+        flash("Confirmez d'abord votre adresse email (lien envoyé à l'inscription, ou bouton "
+              "« Renvoyer l'email ») avant d'ajouter un autre établissement.", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    # SEC-02 : sans plafond, un compte pouvait créer des restaurants à l'infini (un essai et
+    # un quota d'images neufs pour chacun : base de données saturée, essai sans fin).
+    owned_ids = {current_user.restaurant_id} | {
+        a.restaurant_id for a in RestaurantAccess.query.filter_by(user_id=current_user.id).all()
+    }
+    limit = _max_restaurants_per_owner()
+    if len(owned_ids) >= limit:
+        log_audit("additional_restaurant_refused", success=False, restaurant_id=current_user.restaurant_id,
+                  user_email=current_user.email, details=f"plafond atteint ({len(owned_ids)}/{limit})")
+        flash(f"Limite atteinte : {limit} établissements maximum par compte. "
+              "Contactez l'équipe MenuFlash pour en ajouter d'autres.", "error")
+        return redirect(url_for("admin_dashboard"))
 
     name = request.form.get("name", "").strip()[:120]
     slug_input = request.form.get("slug", "").strip().lower()[:80]
@@ -827,6 +852,9 @@ def reset_password(token):
     user.set_password(new_password)
     user.failed_login_attempts = 0          # audit MF-10 : la preuve par email débloque le compte
     user.locked_until = None
+    if not user.email_verified:             # SEC-04 : le lien reçu par email prouve que l'adresse est la sienne
+        user.email_verified = True
+        user.email_verified_at = datetime.utcnow()
     db.session.commit()
     log_audit("password_reset_completed", restaurant_id=user.restaurant_id, user_email=user.email)
 
@@ -1023,6 +1051,19 @@ def media(image_id):
     nouvelle entrée avec un nouvel id).
     """
     image = StoredImage.query.get_or_404(image_id)
+    # REV-31 : les images d'un restaurant SUSPENDU ne sont plus publiques (seulement son équipe et le
+    # super-admin, sans cache partagé). Un abonnement expiré garde son logo (page « abonnement expiré »).
+    restaurant = db.session.get(Restaurant, image.restaurant_id) if image.restaurant_id else None
+    if restaurant is not None and not restaurant.is_active:
+        allowed = current_user.is_authenticated and (
+            current_user.is_super_admin or current_user.restaurant_id == restaurant.id
+            or RestaurantAccess.query.filter_by(user_id=current_user.id,
+                                                restaurant_id=restaurant.id).first() is not None)
+        if not allowed:
+            abort(404)
+        response = Response(image.data, mimetype=image.mimetype)
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
     response = Response(image.data, mimetype=image.mimetype)
     response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     return response

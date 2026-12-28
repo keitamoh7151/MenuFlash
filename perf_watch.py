@@ -27,9 +27,8 @@ Pour chaque requête, il mesure :
 
 2. EN-TÊTE « Server-Timing ». Dans Chrome : F12 > Network > cliquer la requête >
    Timing : une section « Server Timing » affiche base, commits, mot de passe,
-   externe et total. Envoyée uniquement aux utilisateurs CONNECTÉS (jamais avant
-   l'authentification : la durée du mot de passe ne doit pas révéler si un email
-   existe).
+   externe et total. Envoyée uniquement aux SUPER-ADMINS connectés (SEC-06) : pour
+   tout autre compte, le nombre de requêtes et de commits révélait si un email existe.
 
 Réglages (Render > Environment, tous facultatifs)
   SLOW_REQUEST_MS     seuil d'une requête « lente », défaut 800 (100 à 60000)
@@ -257,7 +256,9 @@ def init_perf_watch(app):
             elif is_login and log_logins:
                 log.warning(build_line("CONNEXION", total_ms, request.method, endpoint, rule,
                                        response.status_code, st))
-            if send_header and current_user.is_authenticated:
+            # SEC-06 : super-admins seulement. Le nombre de requêtes et de commits, visible par
+            # n'importe quel compte gratuit, permettait de savoir si un email avait un compte.
+            if send_header and current_user.is_authenticated and getattr(current_user, "is_super_admin", False):
                 response.headers["Server-Timing"] = server_timing(total_ms, st)
         except Exception:
             log.exception("Chronomètre : mesure impossible")

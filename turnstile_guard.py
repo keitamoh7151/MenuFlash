@@ -28,8 +28,10 @@ log = logging.getLogger("menuflash.turnstile")
 
 SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 TOKEN_FIELD = "cf-turnstile-response"
-TIMEOUT_SECONDS = 5
+TIMEOUT_SECONDS = 3                 # REV-10 : 5 s bloquaient trop longtemps un des 4 threads
 PROTECTED_ENDPOINTS = {"place_order"}
+UNAVAILABLE_AUDIT_SECONDS = 600     # REV-10 : au plus 1 ligne « Turnstile injoignable » par 10 min
+_unavailable = {"last_audit": None, "count": 0}
 
 MSG_MISSING = ("Vérification anti-robot en cours : patientez quelques secondes puis "
                "appuyez de nouveau sur « Confirmer la commande ».")
@@ -88,6 +90,24 @@ def _is_table_order(slug):
         return False
 
 
+def _record_unavailable(log_audit, slug):
+    """REV-10 : commande acceptée SANS vérification (Cloudflare injoignable). Tracé dans le journal de
+    sécurité (une ligne par tranche de 10 min, avec le nombre de commandes concernées) : une panne longue
+    ou provoquée devient visible."""
+    import time
+    now = time.monotonic()
+    _unavailable["count"] += 1
+    last = _unavailable["last_audit"]
+    if log_audit is None or (last is not None and now - last < UNAVAILABLE_AUDIT_SECONDS):
+        return
+    count, _unavailable["count"], _unavailable["last_audit"] = _unavailable["count"], 0, now
+    try:
+        log_audit("order_captcha_unavailable", success=False, user_email=None,
+                  details=f"{slug} : Turnstile injoignable, {count} commande(s) acceptée(s) sans vérification")
+    except Exception:
+        log.exception("Journal indisponible")
+
+
 def init(app, *, log_audit=None, client_ip=None):
     if site_key() and not secret_key() or secret_key() and not site_key():
         log.error("Turnstile : il faut TURNSTILE_SITE_KEY ET TURNSTILE_SECRET_KEY. Protection désactivée.")
@@ -105,6 +125,8 @@ def init(app, *, log_audit=None, client_ip=None):
             return None
         ip = client_ip() if client_ip else request.remote_addr
         ok, reason = verify_token(request.form.get(TOKEN_FIELD), ip)
+        if ok and reason == "indisponible":
+            _record_unavailable(log_audit, slug)
         if ok:
             return None
         if log_audit:

@@ -92,16 +92,43 @@ def takeaway_info_map(order_ids):
                          "pickup": r.pickup_at, "pickup_type": r.pickup_type} for r in rows}
 
 
-def _customer_email_allowed(address):
+def _owner_email_verified(restaurant_id):
+    """SEC-03 / SEC-04 : un gérant de ce restaurant (principal ou additionnel) a-t-il confirmé son email ?"""
+    from models import RestaurantAccess, User
+    if User.query.filter_by(restaurant_id=restaurant_id, role="owner", email_verified=True).first():
+        return True
+    ids = [a.user_id for a in RestaurantAccess.query.filter_by(restaurant_id=restaurant_id).all()]
+    return bool(ids) and User.query.filter(User.id.in_(ids), User.role == "owner",
+                                           User.email_verified.is_(True)).first() is not None
+
+
+def _customer_email_allowed(address, restaurant_id=None):
     """Audit lot 3 : l'adresse est saisie par un visiteur anonyme. Au plus 6 emails par jour et par adresse
     (confirmation + « prête » de 3 commandes), et EMAIL_CUSTOMER_DAILY_CAP par jour pour toute la plateforme
-    (150 par défaut) : le quota du service d'envoi reste disponible pour les réinitialisations de mot de passe."""
+    (150 par défaut) : le quota du service d'envoi reste disponible pour les réinitialisations de mot de passe.
+
+    SEC-03 : en plus, aucun email client tant que le gérant n'a pas confirmé son adresse (un compte créé avec
+    une fausse adresse ne peut pas se servir de MenuFlash pour envoyer des emails), et au plus
+    EMAIL_RESTAURANT_DAILY_CAP par jour et par restaurant (30 par défaut) : un seul restaurant ne peut plus
+    épuiser le plafond de toute la plateforme."""
     import os as _os
     import email_budget
     try:
         cap = max(10, int(_os.environ.get("EMAIL_CUSTOMER_DAILY_CAP", "150")))
     except ValueError:
         cap = 150
+    try:
+        cap_restaurant = max(2, int(_os.environ.get("EMAIL_RESTAURANT_DAILY_CAP", "30")))
+    except ValueError:
+        cap_restaurant = 30
+    if restaurant_id is not None:
+        if not _owner_email_verified(restaurant_id):
+            log.warning("Email client non envoyé : le gérant du restaurant %s n'a pas confirmé son email.",
+                        restaurant_id)
+            return False
+        if not email_budget.allow("cust-resto", restaurant_id, cap_restaurant, 86400):
+            log.warning("Email client non envoyé : plafond quotidien atteint pour le restaurant %s.", restaurant_id)
+            return False
     return (email_budget.allow("cust", address, 6, 86400)
             and email_budget.allow("cust-all", "plateforme", cap, 86400))
 
@@ -431,7 +458,7 @@ def init_takeaway(app, *, owner_required, active_restaurant, order_hooks, commit
         data = getattr(g, "takeaway", None)
         if not data or data["restaurant"].id != order.restaurant_id:
             return
-        if not data["email"] or not _customer_email_allowed(data["email"]):
+        if not data["email"] or not _customer_email_allowed(data["email"], order.restaurant_id):
             return
         ref = get_reference(order.id) or f"#{order.id}"
         link = url_for("order_status", slug=data["restaurant"].slug, order_id=order.id, _external=True)
@@ -460,7 +487,7 @@ def init_takeaway(app, *, owner_required, active_restaurant, order_hooks, commit
             t = db.session.get(TakeawayOrder, order_id)
             o = db.session.get(Order, order_id)
             if t and o and o.status == "prete" and t.customer_email and not t.ready_sent \
-                    and _customer_email_allowed(t.customer_email):
+                    and _customer_email_allowed(t.customer_email, o.restaurant_id):
                 # REV-06 : l'email est « réservé » avant l'envoi (une seule fois, même si deux écrans
                 # cliquent), puis part en arrière-plan ; la cuisine n'attend pas le service d'envoi.
                 claimed = (TakeawayOrder.query

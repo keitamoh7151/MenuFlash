@@ -156,4 +156,10 @@ def init(app, *, csrf=None, limiter=None):
         view = csrf.exempt(view)          # le navigateur envoie ces rapports sans jeton CSRF
     app.add_url_rule(REPORT_PATH, "csp_report", view, methods=["POST"])
     if os.environ.get("RENDER"):
-        log.warning("CSP en mode « %s » (variable CSP_MODE).", mode())
+        if mode() == "stricte":
+            log.warning("CSP en mode « stricte » (variable CSP_MODE).")
+        else:
+            # REV-07 : en observation, la politique appliquée garde 'unsafe-inline' (un script injecté
+            # s'exécuterait). Erreur visible dans les logs Render tant que CSP_MODE=stricte manque.
+            log.error("CSP en mode « observation » : la protection stricte contre les scripts injectés "
+                      "n'est PAS appliquée. Définissez CSP_MODE=stricte dans Render > Environment.")

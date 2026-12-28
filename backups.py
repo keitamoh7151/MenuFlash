@@ -551,8 +551,15 @@ def init_backups(app, *, log_audit, super_admin_required):
     class _BackupAwareRequest(base_request):
         @property
         def max_content_length(self):
+            # SEC-01 : limite haute réservée au super-admin CONNECTÉ. Le contrôle CSRF lit le
+            # formulaire avant la vérification des droits : sans ce test, un visiteur anonyme
+            # pouvait faire lire 100 Mo au serveur par requête.
             if self.path == UPLOAD_PATH:
-                return MAX_UPLOAD_MB * 1024 * 1024
+                try:
+                    if current_user.is_authenticated and getattr(current_user, "is_super_admin", False):
+                        return MAX_UPLOAD_MB * 1024 * 1024
+                except Exception:
+                    pass
             return super().max_content_length
 
     app.request_class = _BackupAwareRequest
