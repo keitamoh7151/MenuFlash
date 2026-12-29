@@ -559,9 +559,11 @@
     function markSeen(data) {
       var maxId = 0;
       ((data && data.orders) || []).forEach(function (o) { if (o.id > maxId) maxId = o.id; });
+      if (!data || data.restaurant_id == null) return;
+      var key = "mf_last_order_id:" + data.restaurant_id;      // même repère par restaurant que app.js
       try {
-        var stored = parseInt(sessionStorage.getItem("mf_last_order_id"), 10);
-        if (maxId && !(stored >= maxId)) sessionStorage.setItem("mf_last_order_id", String(maxId));
+        var stored = parseInt(sessionStorage.getItem(key), 10);
+        if (maxId && !(stored >= maxId)) sessionStorage.setItem(key, String(maxId));
       } catch (e) {}
     }
 

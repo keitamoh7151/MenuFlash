@@ -135,9 +135,12 @@
 
   function initStaff() {
     var panel = null, list = null, countEl = null, timer = null;
-    var KEY = "mf_last_call_id";
-    var lastId = null;
-    try { var s = sessionStorage.getItem(KEY); if (s !== null) lastId = parseInt(s, 10); } catch (e) {}
+    // Repère « dernier appel vu », UN PAR RESTAURANT (même raison que les commandes dans app.js).
+    function callKey(restaurantId) { return "mf_last_call_id:" + restaurantId; }
+    function readLastCall(restaurantId) {
+      try { var v = parseInt(sessionStorage.getItem(callKey(restaurantId)), 10); return isNaN(v) ? null : v; }
+      catch (e) { return null; }
+    }
 
     function ensurePanel() {
       if (panel) return;
@@ -191,6 +194,7 @@
         .then(function (d) {
           if (!d) return;
           render(d.calls || []);
+          var lastId = readLastCall(d.restaurant_id);
           if (lastId !== null && d.latest_id > lastId) {
             var fresh = (d.calls || []).filter(function (c) { return c.id > lastId; });
             if (fresh.length) {
@@ -199,8 +203,7 @@
               toast("🔔 " + c.table + " : " + c.label.toLowerCase(), false);
             }
           }
-          lastId = d.latest_id;
-          try { sessionStorage.setItem(KEY, String(lastId)); } catch (e) {}
+          try { sessionStorage.setItem(callKey(d.restaurant_id), String(d.latest_id)); } catch (e) {}
         })
         .catch(function () {});
     }

@@ -340,7 +340,7 @@ def init_service(app, *, owner_required, active_restaurant, limiter=None, log_me
             .order_by(ServiceCall.created_at.asc()).limit(MAX_PENDING_CALLS).all())
         latest = db.session.query(db.func.max(ServiceCall.id)).filter(
             ServiceCall.restaurant_id == r.id).scalar() or 0
-        resp = jsonify({"latest_id": latest, "calls": [{
+        resp = jsonify({"restaurant_id": r.id, "latest_id": latest, "calls": [{
             "id": c.id, "table": c.table_label, "kind": c.kind,
             "label": CALL_KINDS[c.kind][0] if c.kind in CALL_KINDS else c.kind,
             "minutes": max(int((now - c.created_at).total_seconds() // 60), 0),

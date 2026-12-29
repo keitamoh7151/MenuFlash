@@ -2374,6 +2374,7 @@ def admin_orders_counter():
     latest = (Order.query.filter_by(restaurant_id=restaurant_id)
               .order_by(Order.id.desc()).first())
     return jsonify({
+        "restaurant_id": restaurant_id,          # le navigateur garde un repère par restaurant
         "count": count,
         "latest_id": latest.id if latest else 0,
         "latest_table": (latest.table_label or "Sans table") if latest else None,

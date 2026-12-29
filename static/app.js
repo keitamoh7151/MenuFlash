@@ -1439,17 +1439,20 @@
     if (!el) return;
 
     var url = el.dataset.url;
-    var storageKey = "mf_last_order_id";
     var badge = document.getElementById("nav-orders-badge");
     var banner = document.getElementById("mf-orders-banner");
     var bannerText = document.getElementById("mf-orders-banner-text");
     var timer = null;
-    var lastId = null;
 
-    try {
-      var stored = sessionStorage.getItem(storageKey);
-      if (stored !== null) lastId = parseInt(stored, 10);
-    } catch (e) {}
+    // Repère « dernière commande vue », UN PAR RESTAURANT : sinon, après un changement de
+    // restaurant, le numéro retenu pour l'autre restaurant fait annoncer une fausse commande.
+    function storageKey(restaurantId) { return "mf_last_order_id:" + restaurantId; }
+    function readLast(restaurantId) {
+      try {
+        var v = parseInt(sessionStorage.getItem(storageKey(restaurantId)), 10);
+        return isNaN(v) ? null : v;
+      } catch (e) { return null; }
+    }
 
     function render(count) {
       if (badge) {
@@ -1469,6 +1472,8 @@
           if (!data) return;
           render(data.count);
 
+          var rid = data.restaurant_id;
+          var lastId = readLast(rid);                // null = premier passage sur ce restaurant : on note sans annoncer
           if (lastId !== null && data.latest_id > lastId) {
             // Pas de son ici : la sonnerie ne joue que sur la page Commandes (orders_board.js / temps réel).
             showToast(
@@ -1483,8 +1488,7 @@
             }
           }
 
-          lastId = data.latest_id;
-          try { sessionStorage.setItem(storageKey, String(lastId)); } catch (e) {}
+          try { sessionStorage.setItem(storageKey(rid), String(data.latest_id)); } catch (e) {}
         })
         .catch(function () { /* réseau indisponible : on réessaiera */ });
     }

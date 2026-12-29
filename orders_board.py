@@ -180,6 +180,7 @@ def init_orders_board(app, *, active_restaurant, log_audit=None):
         oldest = max((o for o in data if o["status"] != "prete"),
                      key=lambda o: o["elapsed"], default=None)
         return _json({
+            "restaurant_id": r.id,               # repère « commandes vues » propre à ce restaurant
             "orders": data,
             "summary": {
                 "active": len(data),
