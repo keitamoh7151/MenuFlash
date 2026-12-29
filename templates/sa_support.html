@@ -157,7 +157,9 @@
       {% else %}<tr><td colspan="6" class="small text-secondary">Aucune commande{{ ' avec ce statut' if status }}.</td></tr>{% endfor %}
       </tbody>
     </table></div>
-    <div class="small text-secondary mt-2">Les {{ orders|length }} dernières commandes. Téléphones des clients masqués.</div>
+    <div class="small text-secondary mt-2">Téléphones des clients masqués.</div>
+    {% with pg=orders_pg, pg_args={'restaurant_id': r.id, 'onglet': 'commandes', 'statut': status},
+            pg_label='Pages des commandes', pg_one='commande', pg_many='commandes' %}{% include "_pagination.html" %}{% endwith %}
   </div></div>
 
   {# ================================ ÉQUIPE ================================ #}

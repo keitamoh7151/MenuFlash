@@ -41,7 +41,7 @@ TABS = [("resume", "Résumé", "bi-activity"), ("menu", "Menu", "bi-journal-rich
         ("reglages", "Réglages", "bi-sliders")]
 ORDER_STATUSES = [("", "Toutes"), ("nouvelle", "Nouvelles"), ("en_preparation", "En préparation"),
                   ("prete", "Prêtes"), ("servie", "Servies"), ("annulee", "Annulées")]
-ORDERS_LIMIT = 40
+ORDERS_PAGE_SIZE = 20                              # commandes par page (onglet Commandes)
 
 
 def mask_phone(phone):
@@ -104,10 +104,22 @@ def init_sa_support(app, *, super_admin_required, log_audit):
         return {"categories": cats}
 
     def tab_commandes(r, status):
+        if status not in dict(ORDER_STATUSES):
+            status = ""                                   # statut inconnu : toutes les commandes
         q = Order.query.filter_by(restaurant_id=r.id)
-        if status in dict(ORDER_STATUSES) and status:
+        if status:
             q = q.filter(Order.status == status)
-        orders = q.order_by(Order.created_at.desc()).limit(ORDERS_LIMIT).all()
+        # Pagination (20 par page) : un numéro de page invalide est ramené dans les limites, sans erreur.
+        raw = (request.args.get("page") or "1").strip()
+        page = int(raw) if (raw.isascii() and raw.isdigit() and len(raw) <= 7) else 1
+        total = q.order_by(None).count()
+        pages = max(1, -(-total // ORDERS_PAGE_SIZE))
+        page = max(1, min(page, pages))
+        orders = (q.order_by(Order.created_at.desc(), Order.id.desc())
+                  .offset((page - 1) * ORDERS_PAGE_SIZE).limit(ORDERS_PAGE_SIZE).all())
+        start = (page - 1) * ORDERS_PAGE_SIZE + 1 if total else 0
+        pg = {"page": page, "pages": pages, "total": total, "per_page": ORDERS_PAGE_SIZE,
+              "start": start, "end": start + len(orders) - 1 if orders else 0}
         ids = [o.id for o in orders]
         refs, takeaway = {}, {}
         try:
@@ -129,7 +141,7 @@ def init_sa_support(app, *, super_admin_required, log_audit):
                 "takeaway": ({"name": t["name"], "phone": mask_phone(t["phone"]),
                               "pickup": local_dt(t["pickup"]), "asap": t["pickup_type"] == "asap"} if t else None),
             })
-        return {"orders": rows, "status": status}
+        return {"orders": rows, "status": status, "orders_pg": pg}
 
     def tab_equipe(r):
         users = User.query.filter_by(restaurant_id=r.id, is_super_admin=False).order_by(User.role, User.created_at).all()

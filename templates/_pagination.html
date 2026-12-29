@@ -1,7 +1,9 @@
 {# Barre de pages. Reçoit « pg » : page, pages, total, per_page, start, end.
    Options facultatives (défauts = journaux) : pg_param (nom du paramètre d'adresse), pg_label (nom de la
-   barre pour les lecteurs d'écran), pg_one / pg_many (« événement » / « événements »), pg_anchor (ancre). #}
+   barre pour les lecteurs d'écran), pg_one / pg_many (« événement » / « événements »), pg_anchor (ancre),
+   pg_args (autres paramètres à garder dans les liens, ex. restaurant_id, onglet, statut). #}
 {% set _param = pg_param|default('page') %}
+{% set _args = pg_args|default({}) %}
 {% set _anchor = pg_anchor|default(none) %}
 {% set _one = pg_one|default('événement') %}
 {% set _many = pg_many|default('événements') %}
@@ -27,16 +29,16 @@
 
   {# Téléphone : Précédent · Page x / n · Suivant #}
   <ul class="mf-pager-list d-flex d-sm-none">
-    <li>{% if p > 1 %}<a href="{{ url_for(request.endpoint, _anchor=_anchor, **{_param: p-1}) }}" rel="prev" aria-label="Page précédente"><i aria-hidden="true" class="bi bi-chevron-left"></i></a>
+    <li>{% if p > 1 %}<a href="{{ url_for(request.endpoint, _anchor=_anchor, **dict(_args, **{_param: p-1})) }}" rel="prev" aria-label="Page précédente"><i aria-hidden="true" class="bi bi-chevron-left"></i></a>
         {% else %}<span class="mf-pager-item is-disabled"><i aria-hidden="true" class="bi bi-chevron-left"></i></span>{% endif %}</li>
     <li class="mf-pager-compact">Page {{ p }} / {{ n }}</li>
-    <li>{% if p < n %}<a href="{{ url_for(request.endpoint, _anchor=_anchor, **{_param: p+1}) }}" rel="next" aria-label="Page suivante"><i aria-hidden="true" class="bi bi-chevron-right"></i></a>
+    <li>{% if p < n %}<a href="{{ url_for(request.endpoint, _anchor=_anchor, **dict(_args, **{_param: p+1})) }}" rel="next" aria-label="Page suivante"><i aria-hidden="true" class="bi bi-chevron-right"></i></a>
         {% else %}<span class="mf-pager-item is-disabled"><i aria-hidden="true" class="bi bi-chevron-right"></i></span>{% endif %}</li>
   </ul>
 
   {# Ordinateur : Précédent · 1 … 4 5 6 … 20 · Suivant #}
   <ul class="mf-pager-list d-none d-sm-flex">
-    <li>{% if p > 1 %}<a href="{{ url_for(request.endpoint, _anchor=_anchor, **{_param: p-1}) }}" rel="prev"><i aria-hidden="true" class="bi bi-chevron-left me-1"></i>Précédent</a>
+    <li>{% if p > 1 %}<a href="{{ url_for(request.endpoint, _anchor=_anchor, **dict(_args, **{_param: p-1})) }}" rel="prev"><i aria-hidden="true" class="bi bi-chevron-left me-1"></i>Précédent</a>
         {% else %}<span class="mf-pager-item is-disabled"><i aria-hidden="true" class="bi bi-chevron-left me-1"></i>Précédent</span>{% endif %}</li>
     {% set shown = [] %}
     {% for i in range(1, n + 1) %}
@@ -44,10 +46,10 @@
         {% if shown and i - shown[-1] > 1 %}<li><span class="mf-pager-item is-gap">…</span></li>{% endif %}
         {% set _ = shown.append(i) %}
         <li>{% if i == p %}<span class="mf-pager-item is-current" aria-current="page">{{ i }}</span>
-            {% else %}<a href="{{ url_for(request.endpoint, _anchor=_anchor, **{_param: i}) }}">{{ i }}</a>{% endif %}</li>
+            {% else %}<a href="{{ url_for(request.endpoint, _anchor=_anchor, **dict(_args, **{_param: i})) }}">{{ i }}</a>{% endif %}</li>
       {% endif %}
     {% endfor %}
-    <li>{% if p < n %}<a href="{{ url_for(request.endpoint, _anchor=_anchor, **{_param: p+1}) }}" rel="next">Suivant<i aria-hidden="true" class="bi bi-chevron-right ms-1"></i></a>
+    <li>{% if p < n %}<a href="{{ url_for(request.endpoint, _anchor=_anchor, **dict(_args, **{_param: p+1})) }}" rel="next">Suivant<i aria-hidden="true" class="bi bi-chevron-right ms-1"></i></a>
         {% else %}<span class="mf-pager-item is-disabled">Suivant<i aria-hidden="true" class="bi bi-chevron-right ms-1"></i></span>{% endif %}</li>
   </ul>
 </nav>
