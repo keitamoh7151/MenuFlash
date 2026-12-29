@@ -84,7 +84,7 @@
           </tbody></table></div>
       </div></div>
 
-      <div class="card mf-section-card"><div class="card-body">
+      <div class="card mf-section-card" id="hors-site"><div class="card-body">
         <h2 class="mf-section-title fs-6 mb-1">Copies hors site (chiffrées)</h2>
         <p class="small text-secondary">Stockées chez un autre fournisseur que Render : protègent contre la perte de la base elle-même.</p>
         {% if not offsite_ok %}
@@ -112,6 +112,8 @@
               </tr>
             {% else %}<tr><td colspan="4" class="small text-secondary">Aucune copie hors site pour le moment.</td></tr>{% endfor %}
             </tbody></table></div>
+          {% with pg=offsite_pg, pg_param='hs', pg_anchor='hors-site', pg_label='Pages des copies hors site',
+                  pg_one='copie', pg_many='copies' %}{% include "_pagination.html" %}{% endwith %}
         {% endif %}
       </div></div>
     </div>

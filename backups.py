@@ -659,6 +659,21 @@ def init_backups(app, *, log_audit, super_admin_required):
     def _back():
         return redirect(url_for("super_admin_backups"))
 
+    OFFSITE_PAGE_SIZE = 20
+
+    def _paginate_offsite(items, per_page=OFFSITE_PAGE_SIZE):
+        """Pagination des copies hors site (paramètre « hs », distinct des autres listes de la page).
+        Un numéro invalide est ramené dans les limites, sans erreur. Même format que paginate_audit."""
+        raw = (request.args.get("hs") or "1").strip()
+        page = int(raw) if (raw.isascii() and raw.isdigit() and len(raw) <= 7) else 1
+        total = len(items)
+        pages = max(1, -(-total // per_page))
+        page = max(1, min(page, pages))
+        rows = items[(page - 1) * per_page: page * per_page]
+        start = (page - 1) * per_page + 1 if total else 0
+        return rows, {"page": page, "pages": pages, "total": total, "per_page": per_page,
+                      "start": start, "end": start + len(rows) - 1 if rows else 0}
+
     @app.route("/super-admin/sauvegardes")
     @super_admin_required
     def super_admin_backups():
@@ -669,10 +684,11 @@ def init_backups(app, *, log_audit, super_admin_required):
                 offsite_items = list_offsite()
             except Exception as exc:
                 offsite_error = _short_error(exc)
+        offsite_items, offsite_pg = _paginate_offsite(offsite_items)
         last = last_backup_at()
         return render_template(
             "super_admin_backups.html",
-            backups=backups, offsite_items=offsite_items, offsite_error=offsite_error,
+            backups=backups, offsite_items=offsite_items, offsite_pg=offsite_pg, offsite_error=offsite_error,
             offsite_ok=offsite_configured(), offsite_missing=offsite_missing(),
             encryption_ok=encryption_configured(),
             cron_ok=len(os.environ.get("BACKUP_CRON_TOKEN", "")) >= 24,
