@@ -2097,16 +2097,26 @@ def delete_item(item_id):
 # --------------------------------------------------------------------------
 # Historique des modifications du menu
 # --------------------------------------------------------------------------
+HISTORY_PAGE_SIZE = 20
+
+
 @app.route("/admin/historique")
 @owner_required
 def admin_history():
     restaurant = active_restaurant()
-    logs = (MenuChangeLog.query
-            .filter_by(restaurant_id=restaurant.id)
-            .order_by(MenuChangeLog.created_at.desc())
-            .limit(200)
-            .all())
-    return render_template("admin_history.html", restaurant=restaurant, logs=logs)
+    query = MenuChangeLog.query.filter_by(restaurant_id=restaurant.id)
+    # Pagination (20 par page) : un numéro de page invalide est ramené dans les limites, sans erreur.
+    raw = (request.args.get("page") or "1").strip()
+    page = int(raw) if (raw.isascii() and raw.isdigit() and len(raw) <= 7) else 1
+    total = query.order_by(None).count()
+    pages = max(1, -(-total // HISTORY_PAGE_SIZE))
+    page = max(1, min(page, pages))
+    logs = (query.order_by(MenuChangeLog.created_at.desc(), MenuChangeLog.id.desc())
+            .offset((page - 1) * HISTORY_PAGE_SIZE).limit(HISTORY_PAGE_SIZE).all())
+    start = (page - 1) * HISTORY_PAGE_SIZE + 1 if total else 0
+    pg = {"page": page, "pages": pages, "total": total, "per_page": HISTORY_PAGE_SIZE,
+          "start": start, "end": start + len(logs) - 1 if logs else 0}
+    return render_template("admin_history.html", restaurant=restaurant, logs=logs, pg=pg)
 
 
 # --------------------------------------------------------------------------

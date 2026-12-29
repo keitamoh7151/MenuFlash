@@ -10,7 +10,7 @@
     <i aria-hidden="true" class="bi bi-info-circle-fill me-1" style="color: var(--mf-accent);"></i>
     Historique des modifications apportées au menu du restaurant actuellement actif (ajouts, suppressions,
     modifications, disponibilité, pauses de catégorie, suggestions de vente additionnelle, logo).
-    Les 200 dernières actions sont affichées. Le réarrangement par glisser-déposer n'est pas journalisé.
+    Le réarrangement par glisser-déposer n'est pas journalisé.
   </div>
 
   <div class="card mf-section-card">
@@ -42,6 +42,7 @@
             </div>
           {% endfor %}
         </div>
+        {% with pg_label="Pages de l’historique", pg_one='modification', pg_many='modifications' %}{% include "_pagination.html" %}{% endwith %}
       {% else %}
         <p class="text-secondary small mb-0">Aucune modification enregistrée pour l'instant.</p>
       {% endif %}
